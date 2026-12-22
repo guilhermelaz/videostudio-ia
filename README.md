@@ -1,12 +1,50 @@
-# VideoStudio IA
+<p align="center">
+  <img src="docs/images/banner.webp" alt="VideoStudio IA: personagens, cenários e vídeos com IA, direto do seu computador" width="100%">
+</p>
+
+<p align="center">
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#instalar-com-o-claude-code">Instalar</a> ·
+  <a href="#chave-da-openrouter">Chave da OpenRouter</a> ·
+  <a href="#qual-modelo-de-vídeo-usar">Modelos</a>
+</p>
 
 Estúdio de vídeos com IA que roda no seu computador. Você cria personagens e cenários uma vez e reaproveita em todas as cenas do projeto, para manter a consistência entre os clipes.
 
-- **Personagens e cenários** a partir de fotos ou de uma descrição
-- **Vídeos e imagens** pedidos por chat, com cada tentativa guardada como versão
+## Funcionalidades
+
+### Criar character sheets
+
+Envie fotos, escreva uma descrição ou use os dois. O app gera a folha do personagem: corpo inteiro, de frente e em fundo neutro.
+
+<img src="docs/images/criar-personagem.webp" alt="Tela de novo personagem, com nome, descrição, imagem de referência e modelo" width="100%">
+
+A folha vira a identidade oficial do personagem e serve de referência nas próximas gerações.
+
+<img src="docs/images/personagens.webp" alt="Aba Personagens com as folhas de dois personagens" width="100%">
+
+### Gerar vídeos com seus personagens
+
+Vincule personagens e cenário, descreva a cena no chat e escolha modelo, duração, resolução e proporção. O custo estimado aparece antes de gerar.
+
+<img src="docs/images/gerar-video.webp" alt="Editor de vídeo com o clipe à esquerda e o assistente com personagem e cenário vinculados à direita" width="100%">
+
+### Criar cenários
+
+Gere a arte-chave de um lugar e use o mesmo ambiente em várias cenas.
+
+<img src="docs/images/cenarios.webp" alt="Aba Cenários com a arte-chave de uma estufa orbital" width="100%">
+
+### E mais
+
 - **Continuar cena** a partir do último quadro do clipe anterior
-- **Vários modelos** com uma chave só: Seedance, HappyWan, Muse Video, Gemini Omni, Nano Banana, Seedream e GPT Image
-- **Custo real** de cada geração e o total gasto
+- **Criar e editar imagens** por chat, com marcações em cima da imagem
+- **Histórico de versões** de cada vídeo e imagem
+- **Vários modelos com uma chave só:** Seedance, HappyWan, Muse Video, Gemini Omni, Nano Banana, Seedream e GPT Image
+- **Controle de gastos** com o custo de cada geração e o total
+- **Exportar o projeto** inteiro em um arquivo ZIP
+
+<sub>As telas mostram um projeto de demonstração, com arte ilustrativa gerada por IA.</sub>
 
 ## Instalar com o Claude Code
 
