@@ -11,6 +11,7 @@ type Props = {
   kind: "character" | "scenario";
   /** null cria; preenchido edita. */
   entity: EntityItem | null;
+  defaultModel: string;
   imageModels: ImageModelInfo[];
   onClose: () => void;
   onSaved: (warning?: string) => void;
@@ -33,14 +34,14 @@ const COPY = {
   },
 } as const;
 
-export function CharacterDialog({ projectId, kind, entity, imageModels, onClose, onSaved }: Props) {
+export function CharacterDialog({ projectId, kind, entity, imageModels, defaultModel, onClose, onSaved }: Props) {
   const base = `/api/projects/${projectId}/${kind === "character" ? "characters" : "scenarios"}`;
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(entity?.name ?? "");
   const [prompt, setPrompt] = useState(entity?.prompt ?? "");
   const [model, setModel] = useState(
-    imageModels.some((m) => m.id === DEFAULT_IMAGE_MODEL)
-      ? DEFAULT_IMAGE_MODEL
+    imageModels.some((m) => m.id === defaultModel)
+      ? defaultModel
       : imageModels[0]?.id ?? DEFAULT_IMAGE_MODEL,
   );
   const [refs, setRefs] = useState<EntityRef[]>(entity?.refs ?? []);

@@ -17,6 +17,9 @@ import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
+  estimateVideoUsd,
+  needsFrameChoice,
+  videoNotes,
   type Catalog,
 } from "@/lib/models";
 import { relTime } from "@/lib/time";
@@ -60,8 +63,9 @@ export function clampSettings(
       duration,
       resolution,
       aspectRatio,
-      generateAudio: model.audio ? raw?.generateAudio ?? true : false,
+      generateAudio: model.audio === "optional" ? raw?.generateAudio ?? true : model.audio === "always",
       seed: model.seed ? raw?.seed ?? null : null,
+      frameMode: raw?.frameMode ?? "exact",
     };
   }
 
@@ -211,6 +215,8 @@ type Props = {
   onSelectionChange: (next: LinkSelection) => void;
 
   frameChip: string | null;
+  /** A criação tem um primeiro quadro fixo, escolhido quando foi criada. */
+  hasLinkedFrame: boolean;
   onClearFrame: () => void;
 };
 
@@ -218,7 +224,7 @@ export function ChatPanel({
   kind, messages, versionsById, currentNumber, sending, generating, onSend, onLoadVersion,
   catalog, settings, onSettingsChange,
   characters, scenarios, refs, selection, onSelectionChange,
-  frameChip, onClearFrame,
+  frameChip, hasLinkedFrame, onClearFrame,
 }: Props) {
   const [input, setInput] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -298,7 +304,20 @@ export function ChatPanel({
     availableCharacters.length + availableScenarios.length + availableRefs.length === 0;
 
   const chips = isVideo ? VIDEO_CHIPS : IMAGE_CHIPS;
-  const estimate = videoModel ? settings.duration * videoModel.approxUsdPerSecond : null;
+  const estimate = videoModel
+    ? estimateVideoUsd(videoModel, settings.resolution, settings.duration)
+    : null;
+  const hasFrame = Boolean(frameChip) || hasLinkedFrame;
+  const refCount =
+    linkedCharacters.length + linkedScenarios.length + linkedRefs.length + attachments.length;
+  const notes = videoModel
+    ? videoNotes(videoModel, {
+        hasFrame,
+        refs: refCount,
+        characters: linkedCharacters.length,
+        frameMode: settings.frameMode,
+      })
+    : [];
 
   return (
     <aside className={styles.chat}>
@@ -556,9 +575,25 @@ export function ChatPanel({
               />
             </div>
           )}
+
+          {videoModel && needsFrameChoice(videoModel, hasFrame, refCount) && (
+            <div className={`${styles.param} ${styles.paramWide}`}>
+              <label htmlFor="param-frame-mode">Primeiro quadro</label>
+              <select
+                id="param-frame-mode"
+                value={settings.frameMode ?? "exact"}
+                onChange={(e) =>
+                  patch({ frameMode: e.target.value === "reference" ? "reference" : "exact" })
+                }
+              >
+                <option value="exact">Exato, sem as referências</option>
+                <option value="reference">Aproximado, junto com as referências</option>
+              </select>
+            </div>
+          )}
         </div>
 
-        {isVideo && videoModel?.audio && (
+        {isVideo && videoModel?.audio === "optional" && (
           <label className={styles.checkRow}>
             <input
               type="checkbox"
@@ -568,6 +603,14 @@ export function ChatPanel({
             Gerar áudio junto
           </label>
         )}
+
+        {videoModel?.audio === "always" && (
+          <div className={styles.checkRow}>Este modelo sempre gera áudio.</div>
+        )}
+
+        {notes.map((note) => (
+          <p key={note} className={styles.modelNote}>{note}</p>
+        ))}
 
         {estimate !== null && <div className={styles.estimate}>{formatEstimate(estimate)}</div>}
       </div>

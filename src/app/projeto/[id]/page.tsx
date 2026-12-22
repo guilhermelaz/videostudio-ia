@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db/client";
 import { creations, projectRefs, projects, versions } from "@/lib/db/schema";
 import { listEntities } from "@/lib/entities";
 import { getCatalog } from "@/lib/models";
+import { readDefaults } from "@/lib/settings";
 import { ProjectHub, type CreationItem } from "@/components/project/ProjectHub";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,7 @@ export default async function ProjetoPage({ params }: { params: Promise<{ id: st
       project={project}
       projectCount={db.select().from(projects).all().length}
       catalog={await getCatalog()}
+      defaults={readDefaults()}
       characters={listEntities("character", id)}
       scenarios={listEntities("scenario", id)}
       refs={refs}

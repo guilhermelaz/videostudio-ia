@@ -11,23 +11,26 @@ import {
   parseSettings,
   type CreationSettings,
 } from "@/lib/creation";
-import { downscaleForApi, toPng, toPosterJpeg } from "@/lib/image";
+import { downscaleForApi, keepPng, toPosterJpeg } from "@/lib/image";
 import {
   clampVideoParams,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
+  estimateVideoUsd,
   getCatalog,
   modelLabel,
 } from "@/lib/models";
 import { composeImage, composeVideo, intentLabel } from "@/lib/prompt";
+import { explainProviderError } from "@/lib/provider-errors";
 import { getProvider } from "@/lib/providers";
 import type { InputImage } from "@/lib/providers";
 import { readDataFile, writeDataFile } from "@/lib/storage";
+import { planVideoInputs } from "@/lib/video-inputs";
 
 export const maxDuration = 300;
 
 const IMAGE_TIMEOUT_MS = 180_000;
-const SUBMIT_TIMEOUT_MS = 60_000;
+const SUBMIT_TIMEOUT_MS = 120_000;
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -89,9 +92,17 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ userMessage, aiMessage, version: null });
   };
 
+  const videoModelId =
+    requested.model && catalog.video.some((m) => m.id === requested.model)
+      ? requested.model
+      : DEFAULT_VIDEO_MODEL;
+  const videoInfo = catalog.video.find((m) => m.id === videoModelId) ?? catalog.video[0];
+
   let stack: Awaited<ReturnType<typeof buildImageStack>>;
   try {
-    stack = await buildImageStack(context);
+    stack = await buildImageStack(context, {
+      noRealFaces: creation.kind === "video" && videoInfo?.rejectsRealFaces,
+    });
   } catch (e) {
     return fail(
       `não consegui ler as referências do projeto (${e instanceof Error ? e.message : e}).`,
@@ -194,7 +205,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
         timeoutMs: IMAGE_TIMEOUT_MS,
       });
 
-      const png = await toPng(result.image);
+      const png = await keepPng(result.image);
       const filePath = writeDataFile(`${dir}/v${number}.png`, png);
       const posterPath = writeDataFile(`${dir}/v${number}.poster.jpg`, await toPosterJpeg(png));
 
@@ -243,30 +254,31 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
       return NextResponse.json({ userMessage, aiMessage, version });
     } catch (e) {
-      return fail(`${e instanceof Error ? e.message : e} Tente novamente ou troque o modelo.`);
+      return fail(explainProviderError(e instanceof Error ? e.message : String(e)));
     }
   }
 
   // ── vídeo: assíncrono ────────────────────────────────────────────────────
-  const modelId =
-    requested.model && catalog.video.some((m) => m.id === requested.model)
-      ? requested.model
-      : DEFAULT_VIDEO_MODEL;
-  const info = catalog.video.find((m) => m.id === modelId);
+  const info = videoInfo;
   if (!info) return fail("modelo de vídeo desconhecido.");
+  const modelId = info.id;
 
   const clamped = clampVideoParams(info, {
     duration: requested.duration,
     resolution: requested.resolution,
     aspectRatio: requested.aspectRatio,
   });
-  const generateAudio = info.audio ? requested.generateAudio !== false : false;
+  const generateAudio = 
+    info.audio === "optional" ? requested.generateAudio !== false : info.audio === "always";
   const seed = info.seed && Number.isInteger(requested.seed) ? Number(requested.seed) : null;
 
-  if (!info.frameImages.includes("first_frame")) stack.firstFrame = null;
-  if (!info.frameImages.includes("last_frame")) stack.lastFrame = null;
-
-  const videoReferences = [...stack.references, ...attachments];
+  const frameMode = requested.frameMode === "reference" ? "reference" : "exact";
+  const inputs = planVideoInputs(info, {
+    references: [...stack.references, ...attachments],
+    firstFrame: stack.firstFrame,
+    lastFrame: stack.lastFrame,
+    frameMode,
+  });
 
   const videoParams: CreationSettings = {
     model: modelId,
@@ -275,26 +287,28 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     aspectRatio: clamped.aspectRatio,
     generateAudio,
     seed,
+    frameMode,
   };
 
   try {
     const job = await provider.submitVideo(modelId, {
       prompt: composeVideo({
         userPrompt: prompt,
-        references: videoReferences,
-        hasFirstFrame: Boolean(stack.firstFrame),
-        hasLastFrame: Boolean(stack.lastFrame),
+        references: inputs.references,
+        hasFirstFrame: Boolean(inputs.firstFrame),
+        hasLastFrame: Boolean(inputs.lastFrame),
+        namesInFrame: inputs.namesInFrame,
         duration: clamped.duration,
         generateAudio,
         continuation: body?.continuation === true,
       }),
-      references: videoReferences,
-      firstFrame: stack.firstFrame,
-      lastFrame: stack.lastFrame,
+      references: inputs.references,
+      firstFrame: inputs.firstFrame,
+      lastFrame: inputs.lastFrame,
       duration: clamped.duration,
       resolution: clamped.resolution,
       aspectRatio: clamped.aspectRatio,
-      generateAudio,
+      generateAudio: info.audio === "optional" ? generateAudio : null,
       seed,
       timeoutMs: SUBMIT_TIMEOUT_MS,
     });
@@ -318,11 +332,13 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       .returning()
       .get();
 
-    const estimate = (clamped.duration * info.approxUsdPerSecond).toFixed(2);
-    const content = provider.isStub
+    const usd = estimateVideoUsd(info, clamped.resolution, clamped.duration);
+    const estimate = usd ? `; custo estimado ~US$ ${usd.toFixed(2)}` : "";
+    const summary = provider.isStub
       ? `Enviei v${number} em modo teste (sem OPENROUTER_API_KEY) — o clipe fica pronto em alguns segundos.`
       : `Enviei v${number} para o ${info.label}: ${clamped.duration}s em ${clamped.resolution}. ` +
-        `Costuma levar alguns minutos; custo estimado ~US$ ${estimate}.`;
+        `Costuma levar alguns minutos${estimate}.`;
+    const content = [summary, ...inputs.notices].join(" ");
 
     const aiMessage = db
       .insert(chatMessages)
@@ -338,6 +354,6 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
     return NextResponse.json({ userMessage, aiMessage, version }, { status: 202 });
   } catch (e) {
-    return fail(`${e instanceof Error ? e.message : e} Tente novamente ou troque o modelo.`);
+    return fail(explainProviderError(e instanceof Error ? e.message : String(e)));
   }
 }

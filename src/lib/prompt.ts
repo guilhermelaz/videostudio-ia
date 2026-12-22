@@ -173,6 +173,8 @@ export function composeVideo(opts: {
   duration: number;
   generateAudio: boolean;
   continuation?: boolean;
+  /** Personagens que só aparecem no primeiro quadro (as folhas não foram enviadas). */
+  namesInFrame?: string[];
 }): string {
   const characters = opts.references.filter((i) => i.role === "character_sheet");
   const scenarios = opts.references.filter((i) => i.role === "scenario");
@@ -180,7 +182,9 @@ export function composeVideo(opts: {
   const hasLast = opts.hasLastFrame;
 
   const rules: string[] = [
-    `O clipe tem ${opts.duration} segundos: descreva uma ação que caiba nesse tempo, sem cortes de cena e sem tentar contar história demais.`,
+    opts.duration > 15
+      ? `O clipe tem ${opts.duration} segundos: distribua a ação em etapas que preencham esse tempo com ritmo, em um plano contínuo.`
+      : `O clipe tem ${opts.duration} segundos: descreva uma ação que caiba nesse tempo, sem cortes de cena e sem tentar contar história demais.`,
     "Movimento de câmera contínuo e estável; nada de piscadas, cortes bruscos ou mudanças de estilo no meio do clipe.",
   ];
 
@@ -199,6 +203,17 @@ export function composeVideo(opts: {
   if (opts.references.some((i) => i.role === "attachment")) {
     rules.push(
       "As imagens anexadas agora acompanham ESTA instrução: use-as como referência direta do que o usuário está pedindo neste momento.",
+    );
+  }
+  const frameRef = opts.references.findIndex((i) => i.role === "first_frame");
+  if (frameRef >= 0) {
+    rules.push(
+      `A imagem ${frameRef + 1} é o ponto de partida${opts.continuation ? " (último quadro do clipe anterior)" : ""}: abra a cena com a mesma composição, luz e posição dos elementos.`,
+    );
+  }
+  if (opts.namesInFrame?.length) {
+    rules.push(
+      `Personagens da cena: ${opts.namesInFrame.map((n) => `"${n}"`).join(", ")}. Mantenha a aparência que eles têm no primeiro quadro.`,
     );
   }
   if (hasFirst) {

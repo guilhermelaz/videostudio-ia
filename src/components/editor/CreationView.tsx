@@ -114,7 +114,7 @@ export function CreationView({
       } catch {
         // rede instável: a próxima batida do poll tenta de novo
       }
-    }, 5000);
+    }, 10_000);
     return () => {
       alive = false;
       clearInterval(timer);
@@ -321,6 +321,7 @@ export function CreationView({
           selection={selection}
           onSelectionChange={changeSelection}
           frameChip={frame ? (frame.continuation ? "último quadro" : "quadro capturado") : null}
+          hasLinkedFrame={links.some((l) => l.role === "first_frame")}
           onClearFrame={() => setFrame(null)}
         />
       </div>

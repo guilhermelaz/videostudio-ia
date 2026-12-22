@@ -20,7 +20,8 @@ import {
   type Version,
 } from "./db/schema";
 import { listEntities } from "./entities";
-import { downscaleForApi } from "./image";
+import { downscaleForApi, originalForApi } from "./image";
+import type { FrameMode } from "./models";
 import type { InputImage } from "./providers/types";
 import { readDataFile } from "./storage";
 
@@ -125,21 +126,35 @@ export function loadCreationContext(creationId: number): CreationContext | null 
   };
 }
 
-async function load(path: string, role: InputImage["role"], label: string | null, max = 1280) {
+async function load(
+  path: string,
+  role: InputImage["role"],
+  label: string | null,
+  max = 1280,
+  keepOriginal = false,
+): Promise<InputImage> {
+  const original = keepOriginal ? await originalForApi(readDataFile(path)) : null;
+  if (original) return { ...original, role, label };
   return {
     data: await downscaleForApi(readDataFile(path), max),
     mime: "image/png",
     role,
     label,
-  } satisfies InputImage;
+  };
 }
 
 /**
  * Monta a pilha de imagens na ordem da legenda numerada:
  * personagens (folha + fotos) → cenário → apoios. Os quadros de início/fim saem
  * separados porque a API os recebe em campo próprio.
+ *
+ * `noRealFaces` (Seedance): a folha vai com os bytes originais e as fotos cruas
+ * ficam de fora quando há folha, porque foto de pessoa real derruba o pedido.
  */
-export async function buildImageStack(ctx: CreationContext): Promise<{
+export async function buildImageStack(
+  ctx: CreationContext,
+  { noRealFaces = false }: { noRealFaces?: boolean } = {},
+): Promise<{
   references: InputImage[];
   firstFrame: InputImage | null;
   lastFrame: InputImage | null;
@@ -148,10 +163,10 @@ export async function buildImageStack(ctx: CreationContext): Promise<{
 
   for (const character of ctx.characters) {
     if (character.sheetPath) {
-      references.push(await load(character.sheetPath, "character_sheet", character.name));
+      references.push(await load(character.sheetPath, "character_sheet", character.name, 1280, noRealFaces));
     }
     const raw = character.sheetPath
-      ? character.refs.slice(0, RAW_REFS_PER_CHARACTER)
+      ? character.refs.slice(0, noRealFaces ? 0 : RAW_REFS_PER_CHARACTER)
       : character.refs;
     for (const ref of raw) {
       references.push(await load(ref.path, "character_ref", character.name, 1024));
@@ -160,7 +175,7 @@ export async function buildImageStack(ctx: CreationContext): Promise<{
 
   for (const scenario of ctx.scenarios) {
     if (scenario.sheetPath) {
-      references.push(await load(scenario.sheetPath, "scenario", scenario.name));
+      references.push(await load(scenario.sheetPath, "scenario", scenario.name, 1280, noRealFaces));
     } else {
       for (const ref of scenario.refs.slice(0, 2)) {
         references.push(await load(ref.path, "scenario", scenario.name, 1024));
@@ -177,7 +192,7 @@ export async function buildImageStack(ctx: CreationContext): Promise<{
   for (const frame of ctx.frames) {
     const source = frame.version.kind === "image" ? frame.version.filePath : frame.version.posterPath;
     if (!source) continue;
-    const image = await load(source, frame.role, `v${frame.version.number}`, 1536);
+    const image = await load(source, frame.role, `v${frame.version.number}`, 1536, noRealFaces);
     if (frame.role === "first_frame") firstFrame = image;
     else lastFrame = image;
   }
@@ -192,6 +207,8 @@ export type CreationSettings = {
   aspectRatio: string;
   generateAudio: boolean;
   seed: number | null;
+  /** Só para vídeo: como usar o primeiro quadro quando também há referências. */
+  frameMode?: FrameMode;
 };
 
 export function parseSettings(raw: string | null | undefined): Partial<CreationSettings> {

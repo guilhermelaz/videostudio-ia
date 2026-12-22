@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Project, ProjectRef, Version } from "@/lib/db/schema";
 import type { Catalog } from "@/lib/models";
+import type { Defaults } from "@/lib/settings";
 import { Sidebar } from "@/components/shell/Sidebar";
 import shell from "@/components/shell/shell.module.css";
 import styles from "./project.module.css";
@@ -33,6 +34,7 @@ type Props = {
   project: Project;
   projectCount: number;
   catalog: Catalog;
+  defaults: Defaults;
   characters: EntityItem[];
   scenarios: EntityItem[];
   refs: ProjectRef[];
@@ -66,6 +68,7 @@ export function ProjectHub({
   project,
   projectCount,
   catalog,
+  defaults,
   characters,
   scenarios,
   refs,
@@ -110,7 +113,7 @@ export function ProjectHub({
         pollIds.split(",").map((id) => fetch(`/api/creations/${id}/status`).catch(() => null)),
       );
       router.refresh();
-    }, 5000);
+    }, 10_000);
     return () => clearInterval(timer);
   }, [pollIds, router]);
 
@@ -299,6 +302,7 @@ export function ProjectHub({
           kind={entityDialog.kind}
           entity={entityDialog.entity}
           imageModels={catalog.image}
+          defaultModel={defaults.imageModel}
           onClose={() => setEntityDialog(null)}
           onSaved={(warning) => {
             setEntityDialog(null);
@@ -313,6 +317,7 @@ export function ProjectHub({
           projectId={project.id}
           kind={creationDialog}
           catalog={catalog}
+          defaults={defaults}
           characters={characters}
           scenarios={scenarios}
           refs={refs}

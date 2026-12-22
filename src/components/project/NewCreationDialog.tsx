@@ -4,11 +4,16 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 import type { ProjectRef } from "@/lib/db/schema";
 import type { Catalog } from "@/lib/models";
+import type { Defaults } from "@/lib/settings";
 import {
   clampVideoParams,
   DEFAULT_ASPECT_RATIO,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
+  estimateVideoUsd,
+  needsFrameChoice,
+  videoNotes,
+  type FrameMode,
 } from "@/lib/models";
 import styles from "./project.module.css";
 import type { CreationItem, EntityItem } from "./ProjectHub";
@@ -20,12 +25,14 @@ export type CreationSettings = {
   aspectRatio: string;
   generateAudio: boolean;
   seed: number | null;
+  frameMode?: FrameMode;
 };
 
 type Props = {
   projectId: number;
   kind: "image" | "video";
   catalog: Catalog;
+  defaults: Defaults;
   characters: EntityItem[];
   scenarios: EntityItem[];
   refs: ProjectRef[];
@@ -44,6 +51,7 @@ export function NewCreationDialog({
   projectId,
   kind,
   catalog,
+  defaults,
   characters,
   scenarios,
   refs,
@@ -54,13 +62,13 @@ export function NewCreationDialog({
 
   const initial = useMemo(() => {
     if (kind === "video") {
-      const m = catalog.video.find((x) => x.id === DEFAULT_VIDEO_MODEL) ?? catalog.video[0];
+      const m = catalog.video.find((x) => x.id === defaults.videoModel) ?? catalog.video[0];
       const clamped = m
         ? clampVideoParams(m, { duration: 5, aspectRatio: DEFAULT_ASPECT_RATIO })
         : { duration: 5, resolution: "720p", aspectRatio: DEFAULT_ASPECT_RATIO };
       return { model: m?.id ?? DEFAULT_VIDEO_MODEL, ...clamped };
     }
-    const m = catalog.image.find((x) => x.id === DEFAULT_IMAGE_MODEL) ?? catalog.image[0];
+    const m = catalog.image.find((x) => x.id === defaults.imageModel) ?? catalog.image[0];
     return {
       model: m?.id ?? DEFAULT_IMAGE_MODEL,
       duration: 0,
@@ -69,7 +77,7 @@ export function NewCreationDialog({
         ? DEFAULT_ASPECT_RATIO
         : m?.aspectRatios[0] ?? DEFAULT_ASPECT_RATIO,
     };
-  }, [catalog, kind]);
+  }, [catalog, defaults, kind]);
 
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -83,6 +91,7 @@ export function NewCreationDialog({
   const [generateAudio, setGenerateAudio] = useState(false);
   const [seed, setSeed] = useState("");
   const [firstFrameVersionId, setFirstFrameVersionId] = useState<number | null>(null);
+  const [frameMode, setFrameMode] = useState<FrameMode>("exact");
   const [busy, setBusy] = useState<"criando" | "gerando" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +107,6 @@ export function NewCreationDialog({
     setDuration(clamped.duration);
     setResolution(clamped.resolution);
     setAspectRatio(clamped.aspectRatio);
-    if (!next.audio) setGenerateAudio(false);
     if (!next.seed) setSeed("");
   }
 
@@ -110,7 +118,17 @@ export function NewCreationDialog({
     if (!next.resolutions.includes(resolution)) setResolution(next.resolutions[0] ?? "");
   }
 
-  const estimate = videoModel ? duration * videoModel.approxUsdPerSecond : 0;
+  const estimate = videoModel ? estimateVideoUsd(videoModel, resolution, duration) : null;
+  const hasFrame = firstFrameVersionId !== null;
+  const refCount = characterIds.length + (scenarioId ? 1 : 0) + refIds.length;
+  const notes = videoModel
+    ? videoNotes(videoModel, {
+        hasFrame,
+        refs: refCount,
+        characters: characterIds.length,
+        frameMode,
+      })
+    : [];
 
   const firstFrameOptions = imageCreations.filter(
     (c) => c.currentVersion?.status === "completed" && c.currentVersion.filePath,
@@ -131,8 +149,10 @@ export function NewCreationDialog({
       duration: kind === "video" ? duration : 0,
       resolution,
       aspectRatio,
-      generateAudio: kind === "video" ? generateAudio : false,
+      generateAudio:
+        kind === "video" && (videoModel?.audio === "always" || generateAudio),
       seed: kind === "video" && seed.trim() ? Number(seed) : null,
+      frameMode: kind === "video" ? frameMode : undefined,
     };
 
     try {
@@ -335,7 +355,10 @@ export function NewCreationDialog({
             </div>
 
             <div className={styles.row}>
-              {videoModel?.audio && (
+              {videoModel?.audio === "always" && (
+                <p className={styles.hint}>Este modelo sempre gera áudio.</p>
+              )}
+              {videoModel?.audio === "optional" && (
                 <label className={styles.check}>
                   <input
                     type="checkbox"
@@ -382,12 +405,33 @@ export function NewCreationDialog({
               )}
             </div>
 
-            <div className={styles.estimate}>
-              <span className={styles.estimateValue}>~US$ {money.format(estimate)}</span>
-              <span className={styles.estimateNote}>
-                estimativa · {duration}s × US$ {videoModel?.approxUsdPerSecond ?? 0}/s
-              </span>
-            </div>
+            {videoModel && needsFrameChoice(videoModel, hasFrame, refCount) && (
+              <div className={styles.field}>
+                <label htmlFor="cri-frame-mode">Como usar o primeiro quadro</label>
+                <select
+                  id="cri-frame-mode"
+                  className={styles.select}
+                  value={frameMode}
+                  onChange={(e) => setFrameMode(e.target.value === "reference" ? "reference" : "exact")}
+                >
+                  <option value="exact">Exato, sem as referências</option>
+                  <option value="reference">Aproximado, junto com as referências</option>
+                </select>
+              </div>
+            )}
+
+            {notes.map((note) => (
+              <p key={note} className={styles.hint}>{note}</p>
+            ))}
+
+            {estimate !== null && (
+              <div className={styles.estimate}>
+                <span className={styles.estimateValue}>~US$ {money.format(estimate)}</span>
+                <span className={styles.estimateNote}>
+                  estimativa · {duration}s em {resolution}
+                </span>
+              </div>
+            )}
           </>
         ) : (
           <>

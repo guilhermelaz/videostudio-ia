@@ -1,23 +1,28 @@
 /**
- * Catálogo de modelos. Os limites (durações, resoluções, proporções) variam muito
- * de um modelo para o outro — o Veo 3.1 só aceita 4/6/8s em 16:9 ou 9:16, o
- * Seedance 2.5 vai até 30s — então o catálogo é buscado ao vivo na OpenRouter
- * (endpoint público, não precisa de chave) e o snapshot abaixo é só o fallback
- * para quando não há rede.
+ * Catálogo de modelos. Os limites e preços variam muito de um modelo para o
+ * outro, então são buscados ao vivo na OpenRouter (endpoint público, não precisa
+ * de chave); o snapshot abaixo é só o fallback para quando não há rede. O que a
+ * API não informa (limite de referências, rostos reais) fica na lista curada.
  */
 
 export type VideoModelInfo = {
   id: string;
   label: string;
   hint: string;
-  /** Estimativa de custo por segundo em USD, para orientar a escolha. */
-  approxUsdPerSecond: number;
+  /** Preço estimado por segundo de vídeo, em USD, para cada resolução. */
+  usdPerSecond: Record<string, number>;
   durations: number[];
   resolutions: string[];
   aspectRatios: string[];
+  /** Vazio = o modelo não aceita quadro exato; ele vai como imagem de referência. */
   frameImages: ("first_frame" | "last_frame")[];
-  audio: boolean;
+  /** "always" = o áudio vem sempre e a API recusa o pedido de vídeo mudo. */
+  audio: "optional" | "always" | "none";
   seed: boolean;
+  /** Máximo de imagens de referência; null quando a OpenRouter não documenta. */
+  maxReferences: number | null;
+  /** O provedor recusa fotos de pessoas reais (família Seedance). */
+  rejectsRealFaces: boolean;
 };
 
 export type ImageModelInfo = {
@@ -29,39 +34,68 @@ export type ImageModelInfo = {
   maxReferences: number;
 };
 
-type Curated = { id: string; label: string; hint: string; approxUsdPerSecond: number };
+type Curated = Pick<
+  VideoModelInfo,
+  "id" | "label" | "hint" | "maxReferences" | "rejectsRealFaces"
+>;
 
 /** Ordem do seletor: do mais barato ao mais caro, que é a ordem em que se experimenta. */
 const CURATED_VIDEO: Curated[] = [
   {
     id: "bytedance/seedance-2.0-mini",
     label: "Seedance 2.0 Mini",
-    hint: "mais barato · 4–15s · ideal para testar a cena",
-    approxUsdPerSecond: 0.0135,
+    hint: "barato para testar · 4–15s · até 720p",
+    maxReferences: 9,
+    rejectsRealFaces: true,
   },
   {
-    id: "bytedance/seedance-2.0",
-    label: "Seedance 2.0",
-    hint: "equilíbrio · até 4K · 4–15s",
-    approxUsdPerSecond: 0.067,
+    id: "google/gemini-omni-1.2-flash",
+    label: "Gemini Omni 1.2 Flash",
+    hint: "rascunho em 360p até 4K · 3–15s · sempre com áudio",
+    maxReferences: null,
+    rejectsRealFaces: false,
+  },
+  {
+    id: "meta/muse-video-2",
+    label: "Muse Video 2",
+    hint: "até 20 referências · 4–30s · sempre com áudio",
+    maxReferences: 20,
+    rejectsRealFaces: false,
+  },
+  {
+    id: "alibaba/happywan",
+    label: "HappyWan",
+    hint: "cenas longas, até 45s · até 50 referências",
+    maxReferences: 50,
+    rejectsRealFaces: false,
+  },
+  {
+    id: "alibaba/happywan-prime",
+    label: "HappyWan Prime",
+    hint: "HappyWan mais rápido · até 45s e 4K",
+    maxReferences: 50,
+    rejectsRealFaces: false,
+  },
+  {
+    id: "bytedance/seedance-2.5-flash",
+    label: "Seedance 2.5 Flash",
+    hint: "2.5 mais rápido · 4–30s · até 720p",
+    maxReferences: null,
+    rejectsRealFaces: true,
   },
   {
     id: "bytedance/seedance-2.5",
     label: "Seedance 2.5",
-    hint: "cenas longas · até 30s",
-    approxUsdPerSecond: 0.103,
+    hint: "narrativa longa · 4–30s · até 1080p",
+    maxReferences: 50,
+    rejectsRealFaces: true,
   },
   {
-    id: "minimax/hailuo-3",
-    label: "MiniMax H3",
-    hint: "2K · bom com texto e marcas",
-    approxUsdPerSecond: 0.13,
-  },
-  {
-    id: "google/veo-3.1",
-    label: "Veo 3.1",
-    hint: "máxima qualidade · só 4, 6 ou 8s · caro",
-    approxUsdPerSecond: 0.4,
+    id: "bytedance/seedance-2.6",
+    label: "Seedance 2.6",
+    hint: "o mais novo · 4–30s · até 4K",
+    maxReferences: null,
+    rejectsRealFaces: true,
   },
 ];
 
@@ -77,6 +111,11 @@ const CURATED_IMAGE: { id: string; label: string; hint: string }[] = [
     hint: "máxima qualidade e controle",
   },
   {
+    id: "bytedance-seed/seedream-5-5",
+    label: "Seedream 5.5",
+    hint: "use para pessoas que vão ao Seedance",
+  },
+  {
     id: "bytedance-seed/seedream-5-0-pro",
     label: "Seedream 5.0 Pro",
     hint: "ótimo para personagens e ilustração",
@@ -89,49 +128,81 @@ const CURATED_IMAGE: { id: string; label: string; hint: string }[] = [
   { id: "openai/gpt-image-2", label: "GPT Image 2", hint: "OpenAI" },
 ];
 
-/** Snapshot verificado em 17/08/2026 — usado só quando a OpenRouter não responde. */
-const FALLBACK_VIDEO: Record<
-  string,
-  Omit<VideoModelInfo, "id" | "label" | "hint" | "approxUsdPerSecond">
-> = {
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** Snapshot verificado em 21/12/2026 — usado só quando a OpenRouter não responde. */
+const FALLBACK_VIDEO: Record<string, Omit<VideoModelInfo, keyof Curated>> = {
   "bytedance/seedance-2.0-mini": {
-    durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    durations: range(4, 15),
     resolutions: ["480p", "720p"],
-    aspectRatios: ["1:1", "3:4", "9:16", "4:3", "16:9", "21:9", "9:21"],
+    usdPerSecond: { "480p": 0.0336, "720p": 0.0756 },
+    aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21"],
     frameImages: ["first_frame", "last_frame"],
-    audio: true,
+    audio: "optional",
     seed: true,
   },
-  "bytedance/seedance-2.0": {
-    durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-    resolutions: ["480p", "720p", "1080p", "4K"],
-    aspectRatios: ["1:1", "3:4", "9:16", "4:3", "16:9", "21:9", "9:21"],
+  "google/gemini-omni-1.2-flash": {
+    durations: range(3, 15),
+    resolutions: ["360p", "720p", "1080p", "4K"],
+    usdPerSecond: { "360p": 0.0232, "720p": 0.0695, "1080p": 0.1043, "4K": 0.2085 },
+    aspectRatios: ["16:9", "9:16"],
     frameImages: ["first_frame", "last_frame"],
-    audio: true,
+    audio: "always",
+    seed: true,
+  },
+  "meta/muse-video-2": {
+    durations: range(4, 30),
+    resolutions: ["720p"],
+    usdPerSecond: { "720p": 0.08 },
+    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    frameImages: [],
+    audio: "always",
+    seed: false,
+  },
+  "alibaba/happywan": {
+    durations: range(2, 45),
+    resolutions: ["480p", "720p", "1080p"],
+    usdPerSecond: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 },
+    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    frameImages: ["first_frame", "last_frame"],
+    audio: "optional",
+    seed: true,
+  },
+  "alibaba/happywan-prime": {
+    durations: range(2, 45),
+    resolutions: ["480p", "720p", "1080p", "4K"],
+    usdPerSecond: { "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4K": 0.51 },
+    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    frameImages: ["first_frame", "last_frame"],
+    audio: "optional",
+    seed: true,
+  },
+  "bytedance/seedance-2.5-flash": {
+    durations: range(4, 30),
+    resolutions: ["480p", "720p"],
+    usdPerSecond: { "480p": 0.0673, "720p": 0.1512 },
+    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+    frameImages: ["first_frame", "last_frame"],
+    audio: "optional",
     seed: true,
   },
   "bytedance/seedance-2.5": {
-    durations: Array.from({ length: 27 }, (_, i) => i + 4),
-    resolutions: ["480p", "720p"],
+    durations: range(4, 30),
+    resolutions: ["480p", "720p", "1080p"],
+    usdPerSecond: { "480p": 0.1028, "720p": 0.2311, "1080p": 0.5686 },
     aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
     frameImages: ["first_frame", "last_frame"],
-    audio: true,
+    audio: "optional",
     seed: true,
   },
-  "minimax/hailuo-3": {
-    durations: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-    resolutions: ["2K"],
-    aspectRatios: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
-    frameImages: ["first_frame", "last_frame"],
-    audio: true,
-    seed: false,
-  },
-  "google/veo-3.1": {
-    durations: [4, 6, 8],
+  "bytedance/seedance-2.6": {
+    durations: range(4, 30),
     resolutions: ["720p", "1080p", "4K"],
-    aspectRatios: ["16:9", "9:16"],
+    usdPerSecond: { "720p": 0.2527, "1080p": 0.6221, "4K": 1.0109 },
+    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
     frameImages: ["first_frame", "last_frame"],
-    audio: true,
+    audio: "optional",
     seed: true,
   },
 };
@@ -146,6 +217,11 @@ const FALLBACK_IMAGE: Record<string, Omit<ImageModelInfo, "id" | "label" | "hint
     aspectRatios: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
     resolutions: ["1K", "2K", "4K"],
     maxReferences: 14,
+  },
+  "bytedance-seed/seedream-5-5": {
+    aspectRatios: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
+    resolutions: ["1K", "1.5K", "2K"],
+    maxReferences: 10,
   },
   "bytedance-seed/seedream-5-0-pro": {
     aspectRatios: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
@@ -190,6 +266,8 @@ type RemoteVideo = {
   supported_frame_images?: string[] | null;
   generate_audio?: boolean | null;
   seed?: boolean | null;
+  pricing_skus?: Record<string, string> | null;
+  output_modalities?: { type: string; supported_parameters?: Record<string, unknown> }[] | null;
 };
 
 type RemoteImage = {
@@ -210,6 +288,48 @@ async function fetchJson<T>(path: string): Promise<T[] | null> {
   } catch {
     return null;
   }
+}
+
+/** Altura aproximada em pixels, para ordenar e comparar resoluções. */
+function resolutionRank(resolution: string): number {
+  const n = parseFloat(resolution);
+  return /k$/i.test(resolution) ? n * 540 : n;
+}
+
+/** Pixels do quadro 16:9; as outras proporções têm praticamente a mesma área. */
+const PIXELS: Record<string, number> = {
+  "480p": 854 * 480,
+  "720p": 1280 * 720,
+  "1080p": 1920 * 1080,
+  "4K": 3840 * 2160,
+};
+
+/**
+ * Preço por segundo a partir dos SKUs, que cada provedor nomeia de um jeito.
+ * O Seedance cobra por token: largura × altura × 24 quadros / 1024 por segundo.
+ */
+function pricePerSecond(skus: Record<string, string>, resolution: string): number | null {
+  const suffix = resolution.toLowerCase();
+  const pick = (...keys: string[]) => {
+    const value = Number(skus[keys.find((k) => skus[k] !== undefined) ?? ""]);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const token = pick(`video_tokens_${suffix}`, "video_tokens");
+  if (token) return PIXELS[resolution] ? (PIXELS[resolution] * 24 * token) / 1024 : null;
+  return pick(
+    `duration_seconds_${suffix}`,
+    `duration_seconds_with_audio_${suffix}`,
+    `video_output_seconds_${suffix}`,
+    "duration_seconds_with_audio",
+    "duration_seconds",
+  );
+}
+
+function audioMode(r: RemoteVideo, fallback: VideoModelInfo["audio"]): VideoModelInfo["audio"] {
+  const params = r.output_modalities?.find((m) => m.type === "video")?.supported_parameters;
+  if (!params) return fallback;
+  if ("generate_audio" in params) return "optional";
+  return r.generate_audio ? "always" : "none";
 }
 
 /**
@@ -250,13 +370,21 @@ export async function getCatalog(): Promise<Catalog> {
         (f): f is "first_frame" | "last_frame" =>
           f === "first_frame" || f === "last_frame",
       );
+      const resolutions = (r.supported_resolutions?.length ? [...r.supported_resolutions] : fb.resolutions)
+        .sort((a, b) => resolutionRank(a) - resolutionRank(b));
+      const usdPerSecond: Record<string, number> = {};
+      for (const res of resolutions) {
+        const price = pricePerSecond(r.pricing_skus ?? {}, res) ?? fb.usdPerSecond[res];
+        if (price) usdPerSecond[res] = price;
+      }
       return {
         ...c,
+        usdPerSecond,
         durations: durations.length ? durations : fb.durations,
-        resolutions: r.supported_resolutions?.length ? r.supported_resolutions : fb.resolutions,
+        resolutions,
         aspectRatios: r.supported_aspect_ratios?.length ? r.supported_aspect_ratios : fb.aspectRatios,
         frameImages: frames,
-        audio: r.generate_audio ?? fb.audio,
+        audio: audioMode(r, fb.audio),
         seed: r.seed ?? fb.seed,
       };
     }),
@@ -301,10 +429,12 @@ export function clampVideoParams(
         Math.abs(d - (params.duration ?? 5)) < Math.abs(best - (params.duration ?? 5)) ? d : best,
       );
 
+  // sem a resolução pedida, sobe para a próxima disponível; no teto, fica na maior
+  const wanted = resolutionRank(params.resolution || "480p");
   const resolution =
-    params.resolution && model.resolutions.includes(params.resolution)
-      ? params.resolution
-      : model.resolutions[0] ?? "720p";
+    model.resolutions.find((r) => resolutionRank(r) >= wanted) ??
+    model.resolutions[model.resolutions.length - 1] ??
+    "720p";
 
   const aspectRatio =
     params.aspectRatio && model.aspectRatios.includes(params.aspectRatio)
@@ -314,4 +444,42 @@ export function clampVideoParams(
         : model.aspectRatios[0] ?? DEFAULT_ASPECT_RATIO;
 
   return { duration, resolution, aspectRatio };
+}
+
+/** Custo estimado do clipe em USD, ou null se o preço não é conhecido. */
+export function estimateVideoUsd(
+  model: VideoModelInfo,
+  resolution: string,
+  duration: number,
+): number | null {
+  const price = model.usdPerSecond[resolution];
+  return price ? price * duration : null;
+}
+
+/** "exact" trava o primeiro quadro; "reference" o manda junto das outras imagens. */
+export type FrameMode = "exact" | "reference";
+
+/**
+ * Nenhum destes modelos combina quadro exato com referências: o HappyWan recusa
+ * o pedido e o Seedance ignora as referências. Quando há os dois, é preciso escolher.
+ */
+export function needsFrameChoice(model: VideoModelInfo, hasFrame: boolean, refs: number): boolean {
+  return hasFrame && refs > 0 && model.frameImages.includes("first_frame");
+}
+
+/** Avisos sobre as particularidades do modelo, mostrados antes de gerar. */
+export function videoNotes(
+  model: VideoModelInfo,
+  opts: { hasFrame: boolean; refs: number; characters: number; frameMode?: FrameMode },
+): string[] {
+  const notes: string[] = [];
+  if (opts.hasFrame && !model.frameImages.includes("first_frame")) {
+    notes.push(`O ${model.label} não trava o primeiro quadro: ele vai como referência e o início pode variar.`);
+  } else if (needsFrameChoice(model, opts.hasFrame, opts.refs) && opts.frameMode !== "reference") {
+    notes.push("Com o primeiro quadro exato, personagens, cenário e anexos não são enviados: vale o que aparece no quadro.");
+  }
+  if (model.rejectsRealFaces && (opts.characters > 0 || opts.hasFrame)) {
+    notes.push("O Seedance recusa fotos de pessoas reais. Se for uma pessoa, gere a folha do personagem com o Seedream 5.5.");
+  }
+  return notes;
 }

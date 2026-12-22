@@ -56,6 +56,8 @@ async function generateImage(
   if (input.references.length > 0) body.input_references = input.references.map(imagePart);
   if (input.aspectRatio) body.aspect_ratio = input.aspectRatio;
   if (input.resolution) body.resolution = input.resolution;
+  // PNG permite guardar o arquivo do Seedream intacto, exigência do Seedance para rostos
+  if (model.startsWith("bytedance-seed/seedream")) body.output_format = "png";
 
   const res = await fetch(`${BASE}/images`, {
     method: "POST",
@@ -88,6 +90,7 @@ function normalizeStatus(raw: unknown): JobStatus {
     case "failed":
     case "canceled":
     case "cancelled":
+    case "expired":
       return "failed";
     case "in_progress":
     case "processing":
@@ -109,8 +112,8 @@ async function submitVideo(model: string, input: VideoSubmitInput): Promise<Vide
     duration: input.duration,
     resolution: input.resolution,
     aspect_ratio: input.aspectRatio,
-    generate_audio: input.generateAudio,
   };
+  if (input.generateAudio !== null) body.generate_audio = input.generateAudio;
   if (frames.length > 0) body.frame_images = frames;
   if (input.references.length > 0) body.input_references = input.references.map(imagePart);
   if (typeof input.seed === "number") body.seed = input.seed;

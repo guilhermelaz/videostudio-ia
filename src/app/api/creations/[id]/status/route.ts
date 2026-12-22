@@ -5,6 +5,7 @@ import { chatMessages, creations, projects, versions } from "@/lib/db/schema";
 import { badRequest, notFound, parseId } from "@/lib/api/http";
 import { creationDir } from "@/lib/creation";
 import { modelLabel } from "@/lib/models";
+import { explainProviderError } from "@/lib/provider-errors";
 import { getProvider } from "@/lib/providers";
 import { writeDataFile } from "@/lib/storage";
 import { extractPoster, probeDuration } from "@/lib/video";
@@ -17,7 +18,7 @@ const GIVE_UP_MS = 2 * 60 * 60 * 1000;
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * O cliente faz poll a cada 5s e vários polls podem se cruzar; sem isso o mesmo
+ * O cliente faz poll a cada 10s e vários polls podem se cruzar; sem isso o mesmo
  * job seria baixado duas vezes e gravaria o arquivo em paralelo.
  */
 const globalForLocks = globalThis as unknown as { __videoLocks?: Set<number> };
@@ -85,7 +86,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       }
 
       if (poll.status === "failed" || poll.urls.length === 0) {
-        const reason = poll.error ?? "A geração falhou no provedor.";
+        const reason = explainProviderError(poll.error ?? "A geração falhou no provedor.");
         db.update(versions)
           .set({ status: "failed", error: reason, costUsd: poll.costUsd })
           .where(eq(versions.id, version.id))

@@ -40,7 +40,8 @@ export type VideoSubmitInput = {
   duration: number;
   resolution: string;
   aspectRatio: string;
-  generateAudio: boolean;
+  /** null = o modelo não tem essa opção; o campo não pode ir no pedido. */
+  generateAudio: boolean | null;
   seed?: number | null;
   timeoutMs: number;
 };

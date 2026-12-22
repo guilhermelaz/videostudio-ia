@@ -44,6 +44,7 @@ A pessoa pode não ser programadora: faça você os passos, fale em português s
 | Continua em "modo teste" | Salve o `.env` e reinicie o `npm start` |
 | Erro 401 ao gerar | Chave errada ou revogada |
 | Erro 402 ao gerar | Conta da OpenRouter sem créditos |
+| "may contain real person" | O Seedance recusa fotos de pessoas reais: gere a folha do personagem com o Seedream 5.5 ou troque de modelo |
 | Esqueceu a senha | Está em `ADMIN_PASSWORD`, no `.env` |
 | `better-sqlite3` falha ao instalar | Use a versão LTS do Node, apague `node_modules` e rode `npm ci` de novo |
 
@@ -55,6 +56,8 @@ A pessoa pode não ser programadora: faça você os passos, fale em português s
 
 - `src/app`: páginas e rotas da API. `src/components`: interface.
 - `src/lib/models.ts`: modelos que aparecem nos seletores. Confira os IDs em https://openrouter.ai/api/v1/videos/models e https://openrouter.ai/api/v1/images/models.
+- `src/lib/video-inputs.ts`: concilia primeiro quadro e referências. HappyWan recusa os dois no mesmo pedido e Seedance ignora as referências; não envie ambos.
+- `src/lib/provider-errors.ts`: explicações em português para erros da OpenRouter.
 - `src/lib/providers`: integração com a OpenRouter e o modo teste (`stub.ts`).
 - `src/lib/prompt.ts`: montagem dos prompts.
 - `src/lib/db`: SQLite, com as tabelas criadas na primeira execução.

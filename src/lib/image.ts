@@ -32,6 +32,22 @@ export async function downscaleForApi(input: Buffer, max = 1536): Promise<Buffer
     .toBuffer();
 }
 
+/**
+ * Imagem sem nenhuma alteração de bytes. O Seedance só aceita rostos gerados no
+ * Seedream se o arquivo chegar exatamente como saiu de lá.
+ */
+export async function originalForApi(input: Buffer): Promise<{ data: Buffer; mime: string } | null> {
+  const { format, width, height } = await sharp(input).metadata();
+  if (!format || !["png", "jpeg", "webp"].includes(format)) return null;
+  if (Math.min(width ?? 0, height ?? 0) < 320) return null;
+  return { data: input, mime: `image/${format}` };
+}
+
+/** Mantém o PNG original intacto; converte só o que veio em outro formato. */
+export async function keepPng(input: Buffer): Promise<Buffer> {
+  return (await sharp(input).metadata()).format === "png" ? input : toPng(input, 4096);
+}
+
 /** Miniatura JPEG usada como poster/capa nas grades. */
 export async function toPosterJpeg(input: Buffer, max = 960): Promise<Buffer> {
   return sharp(input)
