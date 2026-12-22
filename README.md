@@ -83,7 +83,7 @@ Sem chave, o app abre em **modo teste**: dá para conhecer tudo sem pagar, com i
 | Modelo | Bom para | Duração | Resolução | Detalhes |
 | --- | --- | --- | --- | --- |
 | Seedance 2.0 Mini | Testar barato | 4–15s | 480p–720p | |
-| Gemini Omni 1.2 Flash | Rascunho em 360p | 3–15s | 360p–4K | Só 16:9 e 9:16, sempre com áudio. Em 21/12/2026 estava fora do ar na OpenRouter |
+| Gemini Omni 1.2 Flash | Rascunho em 360p | 3–15s | 360p–4K | Só 16:9 e 9:16, sempre com áudio. No nosso teste de 21/12/2026 o Google recusou os pedidos |
 | Muse Video 2 | Manter personagens com várias referências | 4–30s | 720p | Sempre com áudio, não trava o primeiro quadro |
 | HappyWan | Cenas longas | 2–45s | 480p–1080p | |
 | HappyWan Prime | HappyWan com menos espera | 2–45s | 480p–4K | |

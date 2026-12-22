@@ -29,7 +29,7 @@ export function writeDefaults(incoming: Partial<Defaults>) {
   }
 }
 
-/** Gasto acumulado em todas as gerações — vale o lembrete: Veo 3.1 custa caro. */
+/** Gasto acumulado em todas as gerações. */
 export function totalCostUsd(): number {
   return getDb()
     .select()

@@ -1,4 +1,4 @@
-/** Tempo relativo em pt-BR no estilo do protótipo: "há 2 h", "ontem", "há 3 sem". */
+/** Tempo relativo em pt-BR: "há 2 h", "ontem", "há 3 sem". */
 export function relTime(ts: number): string {
   const s = Math.max(0, (Date.now() - ts) / 1000);
   if (s < 60) return "agora";
