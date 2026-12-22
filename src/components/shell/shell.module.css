@@ -1,0 +1,85 @@
+.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+
+.sidebar {
+  border-right: 1px solid var(--border); background: var(--surface);
+  display: flex; flex-direction: column; padding: 20px 16px; gap: 24px;
+  position: sticky; top: 0; height: 100vh; overflow: auto;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+.aiInline { color: var(--ai); }
+
+.navGroup { display: flex; flex-direction: column; gap: 2px; }
+.navItem {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
+  color: var(--muted); font-size: 14px; cursor: pointer; border: 1px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.navItem:hover { color: var(--fg); background: var(--surface-2); }
+.navItemActive { color: var(--fg); background: var(--surface-2); border-color: var(--border); }
+.navItem .icon,
+.icon { width: 16px; height: 16px; flex: none; color: currentColor; opacity: 0.9; }
+.count { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+.newBtn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 16px; border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent), color-mix(in oklch, var(--accent) 78%, var(--ai)));
+  color: oklch(15% 0.02 280); font-weight: 600; font-size: 14px; border: 0;
+  transition: filter 0.15s ease, transform 0.05s ease;
+}
+.newBtn:hover { filter: brightness(1.08); }
+.newBtn:active { transform: translateY(1px); }
+
+.logout { margin-top: auto; }
+
+.main { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  position: sticky; top: 0; z-index: 5; padding: 16px 28px;
+  display: flex; align-items: center; gap: 16px;
+  background: color-mix(in oklch, var(--bg) 84%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar h1 { font-family: var(--font-display); font-size: 26px; letter-spacing: -0.015em; }
+.avatar { width: 38px; height: 38px; border-radius: 999px; background: linear-gradient(135deg, var(--ai), color-mix(in oklch, var(--ai) 60%, var(--accent))); border: 2px solid var(--surface); }
+.topbarActions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+
+.brandText { display: inline; }
+.navLabel { display: inline; }
+
+@media (max-width: 920px) {
+  .app { grid-template-columns: 1fr; }
+
+  /* sidebar vira uma barra de navegação fixa no rodapé (padrão mobile) */
+  .sidebar {
+    position: fixed; inset: auto 0 0 0; top: auto; height: auto; z-index: 50;
+    flex-direction: row; align-items: stretch; justify-content: space-around;
+    gap: 4px; padding: 6px 8px; overflow: visible;
+    border-right: 0; border-top: 1px solid var(--border);
+    background: color-mix(in oklch, var(--surface) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+  .brand { display: none; }
+  .navGroup { flex-direction: row; flex: 1; justify-content: space-around; }
+  .logout { margin-top: 0; flex: 0 0 auto; }
+
+  /* itens: ícone em cima, rótulo curto embaixo */
+  .navItem {
+    flex-direction: column; gap: 3px; padding: 6px 8px; min-width: 60px;
+    font-size: 10px; letter-spacing: 0.02em; text-align: center; border-radius: 10px;
+  }
+  .navItem .icon { width: 20px; height: 20px; }
+  .navItemActive { border-color: transparent; color: var(--ai); background: var(--ai-soft); }
+  .count { display: none; }
+
+  /* "Novo projeto" vira botão-ícone compacto */
+  .newBtn { padding: 8px; min-width: 52px; border-radius: 12px; }
+  .newBtn .navLabel { display: none; }
+
+  /* o conteúdo precisa de respiro para não ficar atrás da barra fixa */
+  .main { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .topbar { padding: 14px 16px; }
+  .topbar h1 { font-size: 22px; }
+}

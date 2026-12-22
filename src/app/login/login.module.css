@@ -1,0 +1,54 @@
+.wrap {
+  min-height: 100vh;
+  background:
+    radial-gradient(620px 380px at 50% 8%, var(--ai-soft), transparent 60%),
+    var(--bg);
+  display: grid; place-items: center; padding: 24px;
+}
+
+.card {
+  width: 100%; max-width: 360px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 32px 28px; display: flex; flex-direction: column; gap: 18px;
+  box-shadow: 0 18px 50px oklch(8% 0.02 280 / 0.45);
+}
+
+.brand {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+.brand .dot,
+.dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+.aiInline { color: var(--ai); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; color: var(--muted); font-family: var(--font-mono); letter-spacing: 0.02em; }
+.input {
+  width: 100%; padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-2); color: var(--fg); font-size: 15px; transition: border-color 0.15s, background 0.15s;
+}
+.input:focus { outline: 0; border-color: var(--ai); background: var(--surface); }
+.input::placeholder { color: color-mix(in oklch, var(--muted) 80%, transparent); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 18px; border-radius: var(--radius); border: 0;
+  background: linear-gradient(135deg, var(--accent), color-mix(in oklch, var(--accent) 70%, var(--ai)));
+  color: oklch(15% 0.02 280); font-size: 15px; font-weight: 600; width: 100%;
+  transition: filter 0.15s, transform 0.05s;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.alert {
+  display: none; align-items: center; gap: 8px; padding: 9px 12px;
+  border-radius: var(--radius); background: color-mix(in oklch, var(--danger) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--danger) 40%, transparent); color: var(--danger);
+  font-size: 12px; font-family: var(--font-mono);
+}
+.alertShow { display: flex; }
+.alert svg { width: 14px; height: 14px; flex: none; }
+
+.foot { text-align: center; font-size: 11px; color: var(--muted); font-family: var(--font-mono); letter-spacing: 0.04em; margin-top: 8px; }
