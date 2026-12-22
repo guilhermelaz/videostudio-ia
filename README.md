@@ -31,12 +31,12 @@ Vincule personagens e cenário, descreva a cena no chat e escolha modelo, duraç
 
 #### Exemplos gerados no app
 
-Os dois clipes usam a mesma personagem e o mesmo prompt: *"Lia caminha por uma estufa em uma estação espacial e acena para a câmera."*
+Os três clipes usam a mesma personagem e o mesmo prompt: *"Lia caminha por uma estufa em uma estação espacial e acena para a câmera."*
 
-| HappyWan | Muse Video 2 |
-| :---: | :---: |
-| <a href="docs/exemplos/happywan.mp4"><img src="docs/images/exemplo-happywan.gif" alt="Lia acena em uma estufa, clipe do HappyWan" width="100%"></a> | <a href="docs/exemplos/muse-video-2.mp4"><img src="docs/images/exemplo-muse-video-2.gif" alt="Lia acena em uma estufa, clipe do Muse Video 2" width="100%"></a> |
-| 4s em 480p · US$ 0,20 · [ver com som](docs/exemplos/happywan.mp4) | 4s em 720p · US$ 0,32 · [ver com som](docs/exemplos/muse-video-2.mp4) |
+| Seedance 2.0 Mini | HappyWan | Muse Video 2 |
+| :---: | :---: | :---: |
+| <a href="docs/exemplos/seedance-2.0-mini.mp4"><img src="docs/images/exemplo-seedance-2.0-mini.gif" alt="Lia acena em uma estufa, clipe do Seedance 2.0 Mini" width="100%"></a> | <a href="docs/exemplos/happywan.mp4"><img src="docs/images/exemplo-happywan.gif" alt="Lia acena em uma estufa, clipe do HappyWan" width="100%"></a> | <a href="docs/exemplos/muse-video-2.mp4"><img src="docs/images/exemplo-muse-video-2.gif" alt="Lia acena em uma estufa, clipe do Muse Video 2" width="100%"></a> |
+| 4s em 480p · US$ 0,14<br>[ver com som](docs/exemplos/seedance-2.0-mini.mp4) | 4s em 480p · US$ 0,20<br>[ver com som](docs/exemplos/happywan.mp4) | 4s em 720p · US$ 0,32<br>[ver com som](docs/exemplos/muse-video-2.mp4) |
 
 ### Criar cenários
 
@@ -53,7 +53,7 @@ Gere a arte-chave de um lugar e use o mesmo ambiente em várias cenas.
 - **Controle de gastos** com o custo de cada geração e o total
 - **Exportar o projeto** inteiro em um arquivo ZIP
 
-<sub>As telas mostram um projeto de demonstração, com arte ilustrativa gerada por IA. Os dois clipes de exemplo foram gerados de verdade pelo app.</sub>
+<sub>As telas mostram um projeto de demonstração, com arte ilustrativa gerada por IA. Os três clipes de exemplo foram gerados de verdade pelo app.</sub>
 
 ## Instalar com o Claude Code
 
