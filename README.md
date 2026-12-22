@@ -29,6 +29,15 @@ Vincule personagens e cenário, descreva a cena no chat e escolha modelo, duraç
 
 <img src="docs/images/gerar-video.webp" alt="Editor de vídeo com o clipe à esquerda e o assistente com personagem e cenário vinculados à direita" width="100%">
 
+#### Exemplos gerados no app
+
+Os dois clipes usam a mesma personagem e o mesmo prompt: *"Lia caminha por uma estufa em uma estação espacial e acena para a câmera."*
+
+| HappyWan | Muse Video 2 |
+| :---: | :---: |
+| <a href="docs/exemplos/happywan.mp4"><img src="docs/images/exemplo-happywan.gif" alt="Lia acena em uma estufa, clipe do HappyWan" width="100%"></a> | <a href="docs/exemplos/muse-video-2.mp4"><img src="docs/images/exemplo-muse-video-2.gif" alt="Lia acena em uma estufa, clipe do Muse Video 2" width="100%"></a> |
+| 4s em 480p · US$ 0,20 · [ver com som](docs/exemplos/happywan.mp4) | 4s em 720p · US$ 0,32 · [ver com som](docs/exemplos/muse-video-2.mp4) |
+
 ### Criar cenários
 
 Gere a arte-chave de um lugar e use o mesmo ambiente em várias cenas.
@@ -44,7 +53,7 @@ Gere a arte-chave de um lugar e use o mesmo ambiente em várias cenas.
 - **Controle de gastos** com o custo de cada geração e o total
 - **Exportar o projeto** inteiro em um arquivo ZIP
 
-<sub>As telas mostram um projeto de demonstração, com arte ilustrativa gerada por IA.</sub>
+<sub>As telas mostram um projeto de demonstração, com arte ilustrativa gerada por IA. Os dois clipes de exemplo foram gerados de verdade pelo app.</sub>
 
 ## Instalar com o Claude Code
 
@@ -74,7 +83,7 @@ Sem chave, o app abre em **modo teste**: dá para conhecer tudo sem pagar, com i
 | Modelo | Bom para | Duração | Resolução | Detalhes |
 | --- | --- | --- | --- | --- |
 | Seedance 2.0 Mini | Testar barato | 4–15s | 480p–720p | |
-| Gemini Omni 1.2 Flash | Rascunho em 360p | 3–15s | 360p–4K | Só 16:9 e 9:16, sempre com áudio |
+| Gemini Omni 1.2 Flash | Rascunho em 360p | 3–15s | 360p–4K | Só 16:9 e 9:16, sempre com áudio. Em 21/12/2026 estava fora do ar na OpenRouter |
 | Muse Video 2 | Manter personagens com várias referências | 4–30s | 720p | Sempre com áudio, não trava o primeiro quadro |
 | HappyWan | Cenas longas | 2–45s | 480p–1080p | |
 | HappyWan Prime | HappyWan com menos espera | 2–45s | 480p–4K | |

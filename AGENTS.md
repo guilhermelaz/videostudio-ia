@@ -45,6 +45,7 @@ A pessoa pode não ser programadora: faça você os passos, fale em português s
 | Erro 401 ao gerar | Chave errada ou revogada |
 | Erro 402 ao gerar | Conta da OpenRouter sem créditos |
 | "may contain real person" | O Seedance recusa fotos de pessoas reais: gere a folha do personagem com o Seedream 5.5 ou troque de modelo |
+| "Storage is off for this project" no Gemini Omni | Falha entre a OpenRouter e o Google, vista em 21/12/2026. Use outro modelo |
 | Esqueceu a senha | Está em `ADMIN_PASSWORD`, no `.env` |
 | `better-sqlite3` falha ao instalar | Use a versão LTS do Node, apague `node_modules` e rode `npm ci` de novo |
 

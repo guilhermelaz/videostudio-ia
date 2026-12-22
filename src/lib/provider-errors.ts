@@ -11,6 +11,9 @@ function hintFor(reason: string): string | null {
   if (/copyright/i.test(reason)) {
     return "O provedor viu semelhança com algo protegido. Evite nomes e visuais de marcas ou personagens famosos, ou troque o modelo.";
   }
+  if (/storage is off/i.test(reason)) {
+    return "A falha é na conexão da OpenRouter com o Google, não no app nem na sua chave, e nada foi cobrado. Use HappyWan ou Muse Video 2 e tente o Gemini Omni outro dia.";
+  }
   if (/respondeu 401/.test(reason)) return "Confira a OPENROUTER_API_KEY no arquivo .env.";
   if (/respondeu 402/.test(reason)) {
     return "Faltam créditos para este clipe: adicione em openrouter.ai/credits ou reduza duração e resolução.";
