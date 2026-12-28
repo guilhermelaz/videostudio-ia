@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { BudgetError } from "../cost";
+import { StudioError } from "../episodes";
 
 export function parseId(raw: string | undefined): number | null {
   const id = Number(raw);
@@ -30,4 +32,15 @@ export function formLabels(form: FormData, field: string): string[] {
 export function fileLabel(file: File, provided: string | undefined): string | null {
   const label = (provided ?? "").trim() || file.name.replace(/\.[^.]+$/, "");
   return label || null;
+}
+
+/** Regra do estúdio vira 400 com o motivo; o resto é erro nosso. */
+export async function studioRoute(fn: () => Promise<Response> | Response): Promise<Response> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof StudioError || e instanceof BudgetError) return badRequest(e.message);
+    console.error(e);
+    return serverError(e, "Algo deu errado");
+  }
 }

@@ -3,13 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Project, ProjectRef, Version } from "@/lib/db/schema";
+import type { EpisodeSummary } from "@/lib/episodes";
 import type { Catalog } from "@/lib/models";
 import type { Defaults } from "@/lib/settings";
 import { Sidebar } from "@/components/shell/Sidebar";
 import shell from "@/components/shell/shell.module.css";
 import styles from "./project.module.css";
 import { CharacterDialog } from "./CharacterDialog";
+import { EpisodeCard } from "./EpisodeCard";
 import { NewCreationDialog } from "./NewCreationDialog";
+import { NewEpisodeDialog } from "./NewEpisodeDialog";
+import { useSheetQueue } from "./useSheetQueue";
 
 export type EntityRef = { id: number; path: string; label: string | null };
 
@@ -18,6 +22,12 @@ export type EntityItem = {
   name: string;
   prompt: string | null;
   sheetPath: string | null;
+  /** Só personagens têm voz e prancha de ângulos. */
+  voice?: string | null;
+  turnaroundPath?: string | null;
+  approvedAt: number | null;
+  /** Narração: só fala fora de quadro, então não tem folha. */
+  voiceOnly?: boolean;
   refs: EntityRef[];
 };
 
@@ -39,12 +49,14 @@ type Props = {
   scenarios: EntityItem[];
   refs: ProjectRef[];
   creations: CreationItem[];
+  episodes: EpisodeSummary[];
 };
 
-type Tab = "characters" | "scenarios" | "images" | "videos";
+type Tab = "episodes" | "characters" | "scenarios" | "images" | "videos";
 type EntityKind = "character" | "scenario";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "episodes", label: "Episódios" },
   { id: "characters", label: "Personagens" },
   { id: "scenarios", label: "Cenários" },
   { id: "images", label: "Imagens" },
@@ -73,11 +85,13 @@ export function ProjectHub({
   scenarios,
   refs,
   creations,
+  episodes,
 }: Props) {
   const router = useRouter();
   const [name, setName] = useState(project.name);
   const [saveState, setSaveState] = useState("salvo");
-  const [tab, setTab] = useState<Tab>("characters");
+  const [tab, setTab] = useState<Tab>(episodes.length ? "episodes" : "characters");
+  const [newEpisode, setNewEpisode] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -140,19 +154,24 @@ export function ProjectHub({
     router.refresh();
   }
 
-  async function regenerateSheet(kind: EntityKind, id: number) {
+  const sheets = useSheetQueue(project.id, () => router.refresh(), setNotice);
+
+  function regenerateSheet(kind: EntityKind, id: number, angulos = false) {
     setMenuFor(null);
-    setBusy(`${kind}:${id}`);
-    const res = await fetch(`/api/projects/${project.id}/${plural(kind)}/${id}/regenerate`, {
-      method: "POST",
+    sheets.enqueue([{ kind, id, angulos }]);
+  }
+
+  async function patchEntity(kind: EntityKind, id: number, body: unknown) {
+    const res = await fetch(`/api/projects/${project.id}/${plural(kind)}/${id}`, {
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify(body),
     }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null);
-      setNotice(data?.error ?? "Não consegui regerar a folha. Tente novamente.");
+      setNotice(data?.error ?? "Não consegui salvar. Tente novamente.");
     }
-    setBusy(null);
+    setMenuFor(null);
     router.refresh();
   }
 
@@ -168,10 +187,14 @@ export function ProjectHub({
   const entityTab = tab === "characters" || tab === "scenarios";
   const entityKind: EntityKind = tab === "scenarios" ? "scenario" : "character";
   const entityItems = tab === "scenarios" ? scenarios : characters;
+  const missingSheets = entityItems
+    .filter((e) => !e.sheetPath && !e.voiceOnly && !sheets.status[`${entityKind}:${e.id}`])
+    .map((e) => ({ kind: entityKind, id: e.id }));
   const creationKind: "image" | "video" = tab === "videos" ? "video" : "image";
   const creationItems = tab === "videos" ? videos : images;
 
   const counts: Record<Tab, number> = {
+    episodes: episodes.length,
     characters: characters.length,
     scenarios: scenarios.length,
     images: images.length,
@@ -224,7 +247,26 @@ export function ProjectHub({
             </div>
           )}
 
-          {entityTab ? (
+          {entityTab && missingSheets.length > 1 && (
+            <div className={styles.bulk}>
+              <button type="button" className={styles.export} title="Cada folha é cobrada na sua conta da OpenRouter" onClick={() => sheets.enqueue(missingSheets)}>
+                Gerar as {missingSheets.length} folhas que faltam
+              </button>
+            </div>
+          )}
+
+          {tab === "episodes" ? (
+            <div className={styles.grid}>
+              <button type="button" className={styles.newTile} onClick={() => setNewEpisode(true)}>
+                <span className={styles.plus}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+                <h3>Novo episódio</h3>
+                <p>Roteiro em cenas, com o elenco do projeto</p>
+              </button>
+              {episodes.map((e) => <EpisodeCard key={e.id} episode={e} />)}
+            </div>
+          ) : entityTab ? (
             <div className={styles.grid}>
               <button
                 type="button"
@@ -247,7 +289,7 @@ export function ProjectHub({
                   key={item.id}
                   item={item}
                   kind={entityKind}
-                  busy={busy === `${entityKind}:${item.id}`}
+                  busy={sheets.status[`${entityKind}:${item.id}`] ?? (busy === `${entityKind}:${item.id}` ? "excluindo…" : null)}
                   menuOpen={menuFor === `${entityKind}:${item.id}`}
                   confirming={confirmFor === `${entityKind}:${item.id}`}
                   onMenu={() => {
@@ -256,6 +298,8 @@ export function ProjectHub({
                   }}
                   onEdit={() => setEntityDialog({ kind: entityKind, entity: item })}
                   onRegenerate={() => regenerateSheet(entityKind, item.id)}
+                  onApprove={() => patchEntity(entityKind, item.id, { approved: !item.approvedAt })}
+                  onAngles={() => regenerateSheet(entityKind, item.id, true)}
                   onConfirmDelete={() => setConfirmFor(`${entityKind}:${item.id}`)}
                   onDelete={() => removeEntity(entityKind, item.id)}
                 />
@@ -312,6 +356,8 @@ export function ProjectHub({
         />
       )}
 
+      {newEpisode && <NewEpisodeDialog projectId={project.id} onClose={() => setNewEpisode(false)} />}
+
       {creationDialog && (
         <NewCreationDialog
           projectId={project.id}
@@ -338,17 +384,22 @@ function EntityCard({
   onMenu,
   onEdit,
   onRegenerate,
+  onApprove,
+  onAngles,
   onConfirmDelete,
   onDelete,
 }: {
   item: EntityItem;
   kind: EntityKind;
-  busy: boolean;
+  /** O que está acontecendo com este cartão agora. */
+  busy: string | null;
   menuOpen: boolean;
   confirming: boolean;
   onMenu: () => void;
   onEdit: () => void;
   onRegenerate: () => void;
+  onApprove: () => void;
+  onAngles: () => void;
   onConfirmDelete: () => void;
   onDelete: () => void;
 }) {
@@ -358,7 +409,7 @@ function EntityCard({
     <article className={styles.card}>
       <button type="button" className={styles.cardOpen} onClick={onEdit}>
         <div className={`${styles.thumb} ${shape}`}>
-          {item.sheetPath ? (
+          {item.sheetPath && !item.voiceOnly ? (
             <img src={`/api/files/${item.sheetPath}`} alt={`Folha de ${item.name}`} />
           ) : (
             <div className={styles.placeholder}>
@@ -369,7 +420,7 @@ function EntityCard({
                   ))}
                 </div>
               )}
-              folha não gerada
+              {item.voiceOnly ? "só voz" : "folha não gerada"}
             </div>
           )}
         </div>
@@ -377,6 +428,7 @@ function EntityCard({
           <h3 className={styles.cardName}>{item.name}</h3>
           <div className={styles.cardSub}>
             {item.refs.length} {item.refs.length === 1 ? "referência" : "referências"}
+            {item.approvedAt ? <span className={styles.approved}> · aprovado</span> : null}
           </div>
         </div>
       </button>
@@ -384,7 +436,7 @@ function EntityCard({
       {busy && (
         <div className={styles.busy}>
           <span className={styles.spinner} />
-          gerando folha…
+          {busy}
         </div>
       )}
 
@@ -401,12 +453,24 @@ function EntityCard({
         {menuOpen && (
           <div className={styles.menuPop}>
             <button type="button" onClick={onEdit}>Editar</button>
-            <button type="button" disabled={busy} onClick={onRegenerate}>
-              {busy ? "Gerando folha…" : "Regerar folha"}
-            </button>
+            {!item.voiceOnly && (
+              <button type="button" disabled={Boolean(busy)} onClick={onRegenerate}>
+                {item.sheetPath ? "Regerar folha" : "Gerar folha"}
+              </button>
+            )}
+            {item.sheetPath && !item.voiceOnly && (
+              <button type="button" disabled={Boolean(busy)} onClick={onApprove}>
+                {item.approvedAt ? "Desfazer aprovação" : "Aprovar folha"}
+              </button>
+            )}
+            {kind === "character" && item.sheetPath && !item.voiceOnly && (
+              <button type="button" disabled={Boolean(busy)} onClick={onAngles}>
+                {item.turnaroundPath ? "Regerar ângulos" : "Gerar ângulos"}
+              </button>
+            )}
             {confirming ? (
-              <button type="button" className={styles.danger} disabled={busy} onClick={onDelete}>
-                {busy ? "Excluindo…" : "Confirmar exclusão?"}
+              <button type="button" className={styles.danger} disabled={Boolean(busy)} onClick={onDelete}>
+                Confirmar exclusão?
               </button>
             ) : (
               <button type="button" className={styles.danger} onClick={onConfirmDelete}>

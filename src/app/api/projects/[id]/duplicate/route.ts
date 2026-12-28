@@ -7,15 +7,18 @@ import {
   characters,
   creationLinks,
   creations,
+  episodes,
   projectRefs,
   projects,
   scenarioRefs,
   scenarios,
+  scenes,
   versions,
 } from "@/lib/db/schema";
 import { badRequest, notFound, parseId } from "@/lib/api/http";
 import { creationDir } from "@/lib/creation";
 import { entityDir } from "@/lib/entities";
+import { normalizeShots, parseShots } from "@/lib/novela/script";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -55,7 +58,12 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
 
   const copy = db
     .insert(projects)
-    .values({ name: copyName(source.name, names), createdAt: now, updatedAt: now })
+    .values({
+      name: copyName(source.name, names),
+      agentBudgetUsd: source.agentBudgetUsd,
+      createdAt: now,
+      updatedAt: now,
+    })
     .returning()
     .get();
 
@@ -83,6 +91,7 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
         projectId: copy.id,
         name: character.name,
         prompt: character.prompt,
+        voice: character.voice,
         sheetPath: null,
         createdAt: character.createdAt,
         updatedAt: now,
@@ -94,7 +103,8 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
     const dir = entityDir("character", copy.id, inserted.id);
     const sheetPath = copyFile(character.sheetPath, `${dir}/sheet.png`);
     if (sheetPath) {
-      db.update(characters).set({ sheetPath }).where(eq(characters.id, inserted.id)).run();
+      const turnaroundPath = copyFile(character.turnaroundPath, `${dir}/turnaround.png`);
+      db.update(characters).set({ sheetPath, turnaroundPath, approvedAt: character.approvedAt }).where(eq(characters.id, inserted.id)).run();
     }
 
     for (const ref of sourceCharacterRefs.filter((r) => r.characterId === character.id)) {
@@ -143,7 +153,7 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
     const dir = entityDir("scenario", copy.id, inserted.id);
     const sheetPath = copyFile(scenario.sheetPath, `${dir}/sheet.png`);
     if (sheetPath) {
-      db.update(scenarios).set({ sheetPath }).where(eq(scenarios.id, inserted.id)).run();
+      db.update(scenarios).set({ sheetPath, approvedAt: scenario.approvedAt }).where(eq(scenarios.id, inserted.id)).run();
     }
 
     for (const ref of sourceScenarioRefs.filter((r) => r.scenarioId === scenario.id)) {
@@ -306,6 +316,47 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
           targetId: mapped,
           role: link.role,
           position: link.position,
+        })
+        .run();
+    }
+  }
+
+  // ── episódios e cenas ─────────────────────────────────────────────────────
+  // os ajustes da revisão ficam de fora: são conversa sobre o trabalho original
+  const mapped = (map: Map<number, number>, old: number | null) => (old ? map.get(old) ?? null : null);
+  for (const { id: episodeId, ...episode } of db
+    .select()
+    .from(episodes)
+    .where(eq(episodes.projectId, id))
+    .orderBy(asc(episodes.number), asc(episodes.id))
+    .all()) {
+    const target = db
+      .insert(episodes)
+      .values({ ...episode, projectId: copy.id, updatedAt: now })
+      .returning()
+      .get();
+    for (const { id: _sceneId, ...scene } of db
+      .select()
+      .from(scenes)
+      .where(eq(scenes.episodeId, episodeId))
+      .orderBy(asc(scenes.position), asc(scenes.id))
+      .all()) {
+      const shots = parseShots(scene.shots).map((shot) => ({
+        ...shot,
+        characterIds: shot.characterIds.flatMap((c) => characterMap.get(c) ?? []),
+        speakerId: mapped(characterMap, shot.speakerId),
+      }));
+      db.insert(scenes)
+        .values({
+          ...scene,
+          episodeId: target.id,
+          scenarioId: mapped(scenarioMap, scene.scenarioId),
+          shots: JSON.stringify(normalizeShots(shots)),
+          imageCreationId: mapped(creationMap, scene.imageCreationId),
+          videoCreationId: mapped(creationMap, scene.videoCreationId),
+          approvedImageVersionId: mapped(versionMap, scene.approvedImageVersionId),
+          approvedVideoVersionId: mapped(versionMap, scene.approvedVideoVersionId),
+          updatedAt: now,
         })
         .run();
     }

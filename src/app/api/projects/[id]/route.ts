@@ -22,12 +22,18 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!id) return badRequest("ID inválido");
 
   const body = await req.json().catch(() => ({}));
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  if (!name) return badRequest("Nada para atualizar");
+  const changes: { name?: string; agentBudgetUsd?: number } = {};
+  if (typeof body?.name === "string" && body.name.trim()) changes.name = body.name.trim();
+  if (body?.agentBudgetUsd !== undefined) {
+    const value = Number(body.agentBudgetUsd);
+    if (!(value >= 0 && value <= 10_000)) return badRequest("Teto inválido.");
+    changes.agentBudgetUsd = value;
+  }
+  if (Object.keys(changes).length === 0) return badRequest("Nada para atualizar");
 
   const project = getDb()
     .update(projects)
-    .set({ name, updatedAt: Date.now() })
+    .set({ ...changes, updatedAt: Date.now() })
     .where(eq(projects.id, id))
     .returning()
     .get();

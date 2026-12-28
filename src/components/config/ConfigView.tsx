@@ -5,6 +5,7 @@ import type { Catalog } from "@/lib/models";
 import type { Defaults } from "@/lib/settings";
 import { Sidebar } from "@/components/shell/Sidebar";
 import shell from "@/components/shell/shell.module.css";
+import { AgentsSection } from "./AgentsSection";
 import styles from "./config.module.css";
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
   hasApiKey: boolean;
   totalCostUsd: number;
   projectCount: number;
+  mcpTokenCreatedAt: number | null;
+  skills: { name: string; description: string }[];
 };
 
 export function ConfigView({
@@ -21,6 +24,8 @@ export function ConfigView({
   hasApiKey,
   totalCostUsd,
   projectCount,
+  mcpTokenCreatedAt,
+  skills,
 }: Props) {
   const [defaults, setDefaults] = useState<Defaults>(initialDefaults);
   const [saveHint, setSaveHint] = useState("");
@@ -114,6 +119,8 @@ export function ConfigView({
               real de cada geração aparece na versão depois que ela fica pronta.
             </p>
           </section>
+
+          <AgentsSection createdAt={mcpTokenCreatedAt} skills={skills} />
 
           <section>
             <div className={styles.sectionTitle}>

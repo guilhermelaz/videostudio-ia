@@ -13,7 +13,7 @@ A pessoa pode não ser programadora: faça você os passos, fale em português s
    - macOS: `brew install node`, ou o instalador de https://nodejs.org
    - Windows: `winget install OpenJS.NodeJS.LTS` (abra um terminal novo depois)
    - Linux: https://nodejs.org/en/download
-3. **Confira o ffmpeg** com `ffmpeg -version`. É recomendado, não obrigatório: sem ele não há capa dos vídeos nem "continuar cena".
+3. **Confira o ffmpeg** com `ffmpeg -version`. É recomendado, não obrigatório: sem ele não há capa dos vídeos, "continuar cena" nem exportação de timeline.
    - macOS: `brew install ffmpeg`
    - Windows: `winget install Gyan.FFmpeg`
    - Debian/Ubuntu: `sudo apt install ffmpeg`
@@ -58,9 +58,14 @@ A pessoa pode não ser programadora: faça você os passos, fale em português s
 - `src/app`: páginas e rotas da API. `src/components`: interface.
 - `src/lib/models.ts`: modelos que aparecem nos seletores. Confira os IDs em https://openrouter.ai/api/v1/videos/models e https://openrouter.ai/api/v1/images/models.
 - `src/lib/video-inputs.ts`: concilia primeiro quadro e referências. HappyWan recusa os dois no mesmo pedido e Seedance ignora as referências; não envie ambos.
+- `src/lib/generate.ts` e `src/lib/jobs.ts`: única porta para gerar e para baixar o que ficou pronto. Editor, episódios e agentes passam por elas.
+- `src/lib/episodes.ts`: episódios, cenas, aprovações e regras dos agentes. `src/lib/novela/script.ts`: formato do roteiro e checagens.
+- `src/lib/timeline.ts` e `src/lib/episode-export.ts`: XML (xmeml 5), legendas e ZIP.
+- `src/lib/mcp`: servidor MCP, token e links temporários. `skills/`: instruções que os agentes recebem; ao mudar uma ferramenta, atualize a skill que a cita.
+- `src/lib/cost.ts`: teto de gasto dos agentes. Aprovar, mudar o teto e excluir projeto são só da interface, nunca do MCP.
 - `src/lib/provider-errors.ts`: explicações em português para erros da OpenRouter.
 - `src/lib/providers`: integração com a OpenRouter e o modo teste (`stub.ts`).
-- `src/lib/prompt.ts`: montagem dos prompts.
-- `src/lib/db`: SQLite, com as tabelas criadas na primeira execução.
+- `src/lib/prompt.ts`: montagem dos prompts. Modelo com `needsDirection` (Mischief 2) usa `composeDirectedSceneVideo`, que escreve câmera e corte em cada plano.
+- `src/lib/db`: SQLite, com as tabelas criadas na primeira execução. Coluna nova entra em `ADDED_COLUMNS`, para atualizar bancos existentes, e pede um `SCHEMA_VERSION` maior.
 - Textos da interface em português do Brasil. Nunca versione `.env` nem `data/`.
 - Antes de concluir, rode `npm run typecheck` e `npm run build`. Para testar sem custo, deixe `OPENROUTER_API_KEY` vazia e use outro `DATA_DIR`.

@@ -44,6 +44,32 @@ Gere a arte-chave de um lugar e use o mesmo ambiente em várias cenas.
 
 <img src="docs/images/cenarios.webp" alt="Aba Cenários com a arte-chave de uma estufa orbital" width="100%">
 
+### Mini novelas com roteiro
+
+Cada projeto tem uma aba **Episódios**. Você escreve o roteiro em cenas e planos, com as falas exatas, e o app acusa erros antes de gastar.
+
+1. **Roteiro**, com o conflito, as cenas e o gancho final
+2. **Personagens e cenários** aprovados, com prancha de ângulos e voz
+3. **Quadro** de cada cena, barato, que decide o vídeo
+4. **Vídeo** de cada cena, começando por uma cena piloto
+5. **Montagem** na página do episódio, com cortes, ordem e player em sequência
+6. **Exportar timeline**: ZIP com `timeline.xml` para DaVinci Resolve e Premiere, vídeos, quadros, folhas, roteiro e legendas
+
+### Agentes criam, você aprova
+
+O app tem um servidor MCP. Um agente, como o Claude Code, escreve o roteiro, cria o elenco e gera as cenas, e você revisa na tela.
+
+Em **Configurações > Agentes (MCP)**, gere o token e copie o comando:
+
+```bash
+claude mcp add --transport http videostudio http://localhost:3000/api/mcp --header "Authorization: Bearer SEU_TOKEN"
+```
+
+- Só você aprova roteiro, personagens, quadros e vídeos. O agente não tem ferramenta para isso.
+- Cada projeto tem um teto de gasto para agentes, de US$ 5 por padrão, que só você muda.
+- O agente recebe as instruções da pasta `skills/`: produtor, roteirista, elenco, cenários, diretor, montador e revisor.
+- Trocar ou desligar o token desconecta todos.
+
 ### E mais
 
 - **Continuar cena** a partir do último quadro do clipe anterior
@@ -82,6 +108,7 @@ Sem chave, o app abre em **modo teste**: dá para conhecer tudo sem pagar, com i
 
 | Modelo | Bom para | Duração | Resolução | Detalhes |
 | --- | --- | --- | --- | --- |
+| Mischief 2 | Cenas com fala pelo menor custo | 5, 10 ou 15s | 768p | Só 16:9 e 9:16, parte sempre de um quadro e não aceita referências. Nos episódios, o app dirige câmera e cortes plano a plano, porque ele não varia sozinho |
 | Seedance 2.0 Mini | Testar barato | 4–15s | 480p–720p | |
 | Gemini Omni 1.2 Flash | Rascunho em 360p | 3–15s | 360p–4K | Só 16:9 e 9:16, sempre com áudio. No nosso teste de 21/12/2026 o Google recusou os pedidos |
 | Muse Video 2 | Manter personagens com várias referências | 4–30s | 720p | Sempre com áudio, não trava o primeiro quadro |
@@ -98,7 +125,7 @@ O app mostra só as opções que cada modelo aceita. Dois pontos importantes:
 
 ## Instalar manualmente
 
-Você precisa do [Node.js](https://nodejs.org) 20 ou mais novo e, de preferência, do [ffmpeg](https://ffmpeg.org/download.html), usado nas capas dos vídeos e no "continuar cena".
+Você precisa do [Node.js](https://nodejs.org) 20 ou mais novo e, de preferência, do [ffmpeg](https://ffmpeg.org/download.html), usado nas capas dos vídeos, no "continuar cena" e na exportação da timeline.
 
 ```bash
 git clone https://github.com/guilhermelaz/videostudio-ia.git

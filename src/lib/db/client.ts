@@ -102,11 +102,104 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS episodes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  logline TEXT,
+  synopsis TEXT,
+  style TEXT,
+  cliffhanger TEXT,
+  language TEXT NOT NULL DEFAULT 'português do Brasil',
+  aspect_ratio TEXT NOT NULL DEFAULT '9:16',
+  target_seconds INTEGER NOT NULL DEFAULT 45,
+  gate_mode TEXT NOT NULL DEFAULT 'review' CHECK (gate_mode IN ('review','auto')),
+  script_approved_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scenes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  summary TEXT,
+  scenario_id INTEGER,
+  mood TEXT,
+  continuity TEXT,
+  on_screen_text TEXT,
+  shots TEXT NOT NULL DEFAULT '[]',
+  image_creation_id INTEGER,
+  video_creation_id INTEGER,
+  approved_image_version_id INTEGER,
+  approved_video_version_id INTEGER,
+  trim_start REAL NOT NULL DEFAULT 0,
+  trim_end REAL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scenes_episode ON scenes(episode_id, position);
+CREATE TABLE IF NOT EXISTS review_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  episode_id INTEGER REFERENCES episodes(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('script','scene','character','scenario')),
+  target_id INTEGER NOT NULL,
+  version_id INTEGER,
+  timecode REAL,
+  severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('blocker','medium','small')),
+  author TEXT NOT NULL CHECK (author IN ('user','agent')),
+  content TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','fixed','closed')),
+  resolution TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_spend (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  episode_id INTEGER,
+  version_id INTEGER,
+  label TEXT NOT NULL,
+  estimated_usd REAL NOT NULL,
+  actual_usd REAL,
+  status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','done','failed')),
+  created_at INTEGER NOT NULL
+);
 `;
+
+/** Colunas acrescentadas depois da primeira versão do schema (só adições, nunca remoções). */
+const ADDED_COLUMNS: [table: string, column: string, definition: string][] = [
+  ["projects", "agent_budget_usd", "REAL NOT NULL DEFAULT 5"],
+  ["characters", "voice", "TEXT"],
+  ["characters", "turnaround_path", "TEXT"],
+  ["characters", "approved_at", "INTEGER"],
+  ["scenarios", "approved_at", "INTEGER"],
+];
+
+function addMissingColumns(sqlite: Database.Database) {
+  for (const [table, column, definition] of ADDED_COLUMNS) {
+    const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (cols.some((c) => c.name === column)) continue;
+    try {
+      sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    } catch (e) {
+      // dois processos (dev e build) podem migrar ao mesmo tempo
+      if (!(e instanceof Error && /duplicate column/i.test(e.message))) throw e;
+    }
+  }
+}
+
+/**
+ * Muda a cada alteração de schema. O `next dev` guarda a conexão entre recargas;
+ * com a chave versionada ele reabre o banco e migra sem precisar reiniciar.
+ */
+const SCHEMA_VERSION = 2;
 
 type DB = BetterSQLite3Database<typeof schema>;
 
-const globalForDb = globalThis as unknown as { __videoDb?: DB };
+const globalForDb = globalThis as unknown as { __videoDb?: { version: number; db: DB } };
 
 function createDb(): DB {
   ensureDataDirs();
@@ -114,13 +207,17 @@ function createDb(): DB {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma("busy_timeout = 5000");
   sqlite.exec(MIGRATION);
+  addMissingColumns(sqlite);
   return drizzle(sqlite, { schema });
 }
 
 export function getDb(): DB {
-  if (!globalForDb.__videoDb) globalForDb.__videoDb = createDb();
-  return globalForDb.__videoDb;
+  if (globalForDb.__videoDb?.version !== SCHEMA_VERSION) {
+    globalForDb.__videoDb = { version: SCHEMA_VERSION, db: createDb() };
+  }
+  return globalForDb.__videoDb.db;
 }
 
 export { schema };

@@ -165,9 +165,14 @@ export async function buildImageStack(
     if (character.sheetPath) {
       references.push(await load(character.sheetPath, "character_sheet", character.name, 1280, noRealFaces));
     }
-    const raw = character.sheetPath
-      ? character.refs.slice(0, noRealFaces ? 0 : RAW_REFS_PER_CHARACTER)
-      : character.refs;
+    if (character.turnaroundPath) {
+      references.push(
+        await load(character.turnaroundPath, "character_turnaround", character.name, 1536, noRealFaces),
+      );
+    }
+    // folha + prancha já descrevem o personagem: aí uma foto crua basta
+    const rawLimit = noRealFaces ? 0 : character.turnaroundPath ? 1 : RAW_REFS_PER_CHARACTER;
+    const raw = character.sheetPath ? character.refs.slice(0, rawLimit) : character.refs;
     for (const ref of raw) {
       references.push(await load(ref.path, "character_ref", character.name, 1024));
     }

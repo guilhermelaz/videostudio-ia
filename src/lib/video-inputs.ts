@@ -11,18 +11,26 @@ export type VideoInputs = {
   notices: string[];
 };
 
-/** Corta o excedente começando pelo que menos faz falta: as fotos cruas. */
-function limitReferences(images: InputImage[], max: number): InputImage[] {
-  const priority = (i: InputImage) =>
-    i.role === "character_ref" ? 2 : i.role === "ref" ? 1 : 0;
-  const keep = new Set(
-    images
-      .map((image, index) => ({ image, index }))
-      .sort((a, b) => priority(a.image) - priority(b.image) || a.index - b.index)
-      .slice(0, max)
-      .map((x) => x.image),
-  );
-  return images.filter((i) => keep.has(i));
+/** Do mais dispensável ao menos: é nesta ordem que as imagens saem quando passam do limite. */
+const DROP_ORDER: InputImage["role"][] = [
+  "character_ref",
+  "ref",
+  "character_turnaround",
+  "previous_scene",
+  "scenario",
+];
+
+/** Respeita o máximo de referências do modelo sem nunca cortar a folha do personagem primeiro. */
+export function fitReferences(images: InputImage[], limit: number): InputImage[] {
+  const kept = [...images];
+  for (const role of DROP_ORDER) {
+    while (kept.length > limit) {
+      const index = kept.map((i) => i.role).lastIndexOf(role);
+      if (index === -1) break;
+      kept.splice(index, 1);
+    }
+  }
+  return kept.slice(0, limit);
 }
 
 /** Adapta quadros e referências ao que o modelo aceita receber no mesmo pedido. */
@@ -42,7 +50,9 @@ export function planVideoInputs(
   // o quadro vai antes das demais para nunca cair no corte por limite
   if (firstFrame) {
     const supported = model.frameImages.includes("first_frame");
-    if (!supported || (input.frameMode === "reference" && references.length > 0)) {
+    // sem vaga para referência, mandar o quadro como uma delas seria perdê-lo
+    const asReference = input.frameMode === "reference" && references.length > 0 && model.maxReferences !== 0;
+    if (!supported || asReference) {
       references = [firstFrame, ...references];
       firstFrame = null;
       notices.push("O primeiro quadro foi enviado como referência.");
@@ -60,7 +70,7 @@ export function planVideoInputs(
     namesInFrame = [
       ...new Set(
         references
-          .filter((r) => r.role === "character_sheet" || r.role === "character_ref")
+          .filter((r) => r.role === "character_sheet" || r.role === "character_turnaround" || r.role === "character_ref")
           .map((r) => r.label?.trim())
           .filter((n): n is string => Boolean(n)),
       ),
@@ -73,7 +83,7 @@ export function planVideoInputs(
     notices.push(
       `O ${model.label} aceita até ${model.maxReferences} referências; ${references.length - model.maxReferences} ficaram de fora.`,
     );
-    references = limitReferences(references, model.maxReferences);
+    references = fitReferences(references, model.maxReferences);
   }
 
   return { references, firstFrame, lastFrame, namesInFrame, notices };

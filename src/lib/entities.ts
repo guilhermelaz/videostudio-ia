@@ -1,17 +1,19 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import {
   characterRefs,
   characters,
+  reviewNotes,
   scenarioRefs,
   scenarios,
   type Character,
   type Scenario,
 } from "./db/schema";
-import { downscaleForApi, toAssetPng } from "./image";
-import { DEFAULT_IMAGE_MODEL, getCatalog } from "./models";
-import { composeCharacterSheet, composeScenarioSheet } from "./prompt";
+import { downscaleForApi, keepPng, toAssetPng } from "./image";
+import { getCatalog } from "./models";
+import { composeCharacterSheet, composeScenarioSheet, composeTurnaround } from "./prompt";
 import { getProvider } from "./providers";
+import { readDefaults } from "./settings";
 import type { InputImage } from "./providers/types";
 import { deleteDataDir, readDataFile, writeDataFile } from "./storage";
 
@@ -92,7 +94,12 @@ export function getEntity(kind: EntityKind, id: number) {
 export function createEntity(
   kind: EntityKind,
   projectId: number,
-  input: { name: string; prompt: string | null; files: { buffer: Buffer; label: string | null }[] },
+  input: {
+    name: string;
+    prompt: string | null;
+    voice?: string | null;
+    files: { buffer: Buffer; label: string | null }[];
+  },
 ) {
   const db = getDb();
   const now = Date.now();
@@ -102,6 +109,7 @@ export function createEntity(
       projectId,
       name: input.name,
       prompt: input.prompt,
+      ...(kind === "character" ? { voice: input.voice ?? null } : {}),
       sheetPath: null,
       createdAt: now,
       updatedAt: now,
@@ -168,7 +176,7 @@ export async function generateSheet(
   const catalog = await getCatalog();
   const modelId = opts.model && catalog.image.some((m) => m.id === opts.model)
     ? opts.model
-    : DEFAULT_IMAGE_MODEL;
+    : readDefaults().imageModel;
   const info = catalog.image.find((m) => m.id === modelId);
 
   const prompt = CONFIG[kind].compose({
@@ -193,27 +201,100 @@ export async function generateSheet(
     timeoutMs: TIMEOUT_MS,
   });
 
+  const sheetPath = saveSheet(kind, entity, result.image);
+  return { sheetPath, costUsd: result.costUsd, isStub: provider.isStub };
+}
+
+/** Troca a folha e derruba a aprovação: a identidade mudou. */
+function saveSheet(kind: EntityKind, entity: Entity, image: Buffer): string {
+  const db = getDb();
+  const id = entity.id;
+  // nome novo a cada folha: /api/files responde com cache imutável, e a anterior foi paga
   const sheetPath = writeDataFile(
-    `${entityDir(kind, entity.projectId, id)}/sheet.png`,
+    `${entityDir(kind, entity.projectId, id)}/sheet-${Date.now()}.png`,
+    image,
+  );
+  const changes = { sheetPath, approvedAt: null, updatedAt: Date.now() };
+  if (kind === "character") {
+    // a prancha antiga descreve a identidade que acabou de ser trocada
+    db.update(characters).set({ ...changes, turnaroundPath: null }).where(eq(characters.id, id)).run();
+  } else {
+    db.update(scenarios).set(changes).where(eq(scenarios.id, id)).run();
+  }
+  return sheetPath;
+}
+
+/** Folha feita fora do app. Entra sem custo e, como as geradas, espera a aprovação da pessoa. */
+export async function importSheet(kind: EntityKind, id: number, image: Buffer): Promise<string> {
+  const entity = getEntity(kind, id);
+  if (!entity) throw new Error(`${CONFIG[kind].noun} não encontrado`);
+  return saveSheet(kind, entity, await keepPng(image));
+}
+
+/** Prancha de ângulos e expressões, sempre derivada da folha atual. */
+export async function generateTurnaround(
+  id: number,
+  opts: { model?: string | null } = {},
+): Promise<{ turnaroundPath: string; costUsd: number | null; isStub: boolean }> {
+  const entity = getEntity("character", id) as Character | null;
+  if (!entity) throw new Error("personagem não encontrado");
+  if (!entity.sheetPath) throw new Error("Gere e aprove a folha do personagem antes da prancha de ângulos.");
+
+  const images: InputImage[] = [
+    {
+      data: await downscaleForApi(readDataFile(entity.sheetPath), 1536),
+      mime: "image/png",
+      role: "character_sheet",
+      label: entity.name,
+    },
+  ];
+  const catalog = await getCatalog();
+  const info =
+    catalog.image.find((m) => m.id === opts.model) ??
+    catalog.image.find((m) => m.id === readDefaults().imageModel);
+  const provider = getProvider();
+  const result = await provider.generateImage(info?.id ?? readDefaults().imageModel, {
+    prompt: composeTurnaround({ name: entity.name, userPrompt: entity.prompt ?? "", images }),
+    references: images,
+    aspectRatio: info?.aspectRatios.includes("16:9") ? "16:9" : info?.aspectRatios[0] ?? null,
+    resolution: info?.resolutions.includes("2K") ? "2K" : info?.resolutions[0] ?? null,
+    timeoutMs: TIMEOUT_MS,
+  });
+
+  const turnaroundPath = writeDataFile(
+    `${entityDir("character", entity.projectId, id)}/angulos-${Date.now()}.png`,
     result.image,
   );
-  db.update(CONFIG[kind].table)
-    .set({ sheetPath, updatedAt: Date.now() })
+  // só grava se a folha ainda for a mesma que serviu de base
+  getDb()
+    .update(characters)
+    .set({ turnaroundPath, updatedAt: Date.now() })
+    .where(and(eq(characters.id, id), eq(characters.sheetPath, entity.sheetPath)))
+    .run();
+  return { turnaroundPath, costUsd: result.costUsd, isStub: provider.isStub };
+}
+
+export function setEntityApproval(kind: EntityKind, id: number, approved: boolean): boolean {
+  const entity = getEntity(kind, id);
+  if (!entity || (approved && !entity.sheetPath)) return false;
+  getDb()
+    .update(CONFIG[kind].table)
+    .set({ approvedAt: approved ? Date.now() : null })
     .where(eq(CONFIG[kind].table.id, id))
     .run();
-
-  return { sheetPath, costUsd: result.costUsd, isStub: provider.isStub };
+  return true;
 }
 
 export function updateEntity(
   kind: EntityKind,
   id: number,
-  updates: { name?: string; prompt?: string | null },
+  updates: { name?: string; prompt?: string | null; voice?: string | null },
 ): Entity | null {
   const db = getDb();
   const values: Record<string, unknown> = { updatedAt: Date.now() };
   if (typeof updates.name === "string" && updates.name.trim()) values.name = updates.name.trim();
   if (updates.prompt !== undefined) values.prompt = updates.prompt;
+  if (kind === "character" && updates.voice !== undefined) values.voice = updates.voice;
   return (
     db
       .update(CONFIG[kind].table)
@@ -232,6 +313,9 @@ export function deleteEntity(kind: EntityKind, id: number): boolean {
     .returning()
     .get();
   if (!row) return false;
+  db.delete(reviewNotes)
+    .where(and(eq(reviewNotes.targetType, kind), eq(reviewNotes.targetId, id)))
+    .run();
   deleteDataDir(entityDir(kind, row.projectId, id));
   return true;
 }

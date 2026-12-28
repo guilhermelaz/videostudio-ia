@@ -1,5 +1,7 @@
 import { getDb } from "@/lib/db/client";
 import { projects } from "@/lib/db/schema";
+import { mcpTokenCreatedAt } from "@/lib/mcp/auth";
+import { listSkills } from "@/lib/mcp/skills";
 import { getCatalog } from "@/lib/models";
 import { hasApiKey } from "@/lib/providers";
 import { readDefaults, totalCostUsd } from "@/lib/settings";
@@ -20,6 +22,8 @@ export default async function ConfiguracoesPage() {
       hasApiKey={hasApiKey()}
       totalCostUsd={totalCostUsd()}
       projectCount={projectCount}
+      mcpTokenCreatedAt={mcpTokenCreatedAt()}
+      skills={listSkills()}
     />
   );
 }

@@ -1,9 +1,11 @@
 export type ImageRole =
   | "character_sheet"
+  | "character_turnaround"
   | "character_ref"
   | "scenario"
   | "ref"
   | "attachment"
+  | "previous_scene"
   | "current"
   | "annotated"
   | "first_frame"

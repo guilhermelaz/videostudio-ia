@@ -19,10 +19,12 @@ export type VideoModelInfo = {
   /** "always" = o áudio vem sempre e a API recusa o pedido de vídeo mudo. */
   audio: "optional" | "always" | "none";
   seed: boolean;
-  /** Máximo de imagens de referência; null quando a OpenRouter não documenta. */
+  /** Máximo de imagens de referência; 0 = só aceita quadros; null quando a OpenRouter não documenta. */
   maxReferences: number | null;
   /** O provedor recusa fotos de pessoas reais (família Seedance). */
   rejectsRealFaces: boolean;
+  /** Só varia câmera e cortes se o pedido dirigir cada plano (Mischief 2). */
+  needsDirection?: boolean;
 };
 
 export type ImageModelInfo = {
@@ -36,11 +38,19 @@ export type ImageModelInfo = {
 
 type Curated = Pick<
   VideoModelInfo,
-  "id" | "label" | "hint" | "maxReferences" | "rejectsRealFaces"
+  "id" | "label" | "hint" | "maxReferences" | "rejectsRealFaces" | "needsDirection"
 >;
 
 /** Ordem do seletor: do mais barato ao mais caro, que é a ordem em que se experimenta. */
 const CURATED_VIDEO: Curated[] = [
+  {
+    id: "tbc/mischief-2",
+    label: "Mischief 2",
+    hint: "o mais barato com fala · 5, 10 ou 15s · só a partir do quadro",
+    maxReferences: 0,
+    rejectsRealFaces: false,
+    needsDirection: true,
+  },
   {
     id: "bytedance/seedance-2.0-mini",
     label: "Seedance 2.0 Mini",
@@ -133,6 +143,15 @@ const range = (from: number, to: number) =>
 
 /** Snapshot verificado em 21/12/2026 — usado só quando a OpenRouter não responde. */
 const FALLBACK_VIDEO: Record<string, Omit<VideoModelInfo, keyof Curated>> = {
+  "tbc/mischief-2": {
+    durations: [5, 10, 15],
+    resolutions: ["768p"],
+    usdPerSecond: { "768p": 0.02 },
+    aspectRatios: ["16:9", "9:16"],
+    frameImages: ["first_frame", "last_frame"],
+    audio: "optional",
+    seed: false,
+  },
   "bytedance/seedance-2.0-mini": {
     durations: range(4, 15),
     resolutions: ["480p", "720p"],
@@ -316,6 +335,8 @@ function pricePerSecond(skus: Record<string, string>, resolution: string): numbe
   };
   const token = pick(`video_tokens_${suffix}`, "video_tokens");
   if (token) return PIXELS[resolution] ? (PIXELS[resolution] * 24 * token) / 1024 : null;
+  const cents = pick(`cents_per_video_output_second_${suffix}`);
+  if (cents) return cents / 100;
   return pick(
     `duration_seconds_${suffix}`,
     `duration_seconds_with_audio_${suffix}`,
@@ -464,7 +485,7 @@ export type FrameMode = "exact" | "reference";
  * o pedido e o Seedance ignora as referências. Quando há os dois, é preciso escolher.
  */
 export function needsFrameChoice(model: VideoModelInfo, hasFrame: boolean, refs: number): boolean {
-  return hasFrame && refs > 0 && model.frameImages.includes("first_frame");
+  return hasFrame && refs > 0 && model.maxReferences !== 0 && model.frameImages.includes("first_frame");
 }
 
 /** Avisos sobre as particularidades do modelo, mostrados antes de gerar. */

@@ -8,9 +8,11 @@ import {
   deleteEntity,
   deleteRef,
   generateSheet,
+  generateTurnaround,
   getEntity,
   listEntities,
   normalizeUpload,
+  setEntityApproval,
   updateEntity,
   type EntityKind,
 } from "@/lib/entities";
@@ -57,6 +59,7 @@ export function collectionHandlers(kind: EntityKind) {
     const name = String(form.get("name") ?? "").trim();
     if (!name) return badRequest(`Dê um nome ao ${NOUN[kind].toLowerCase()}.`);
     const prompt = String(form.get("prompt") ?? "").trim() || null;
+    const voice = String(form.get("voice") ?? "").trim() || null;
     const model = String(form.get("model") ?? "").trim() || null;
     const shouldGenerate = String(form.get("generate") ?? "1") !== "0";
 
@@ -81,7 +84,7 @@ export function collectionHandlers(kind: EntityKind) {
       );
     }
 
-    const row = createEntity(kind, projectId, { name, prompt, files: normalized });
+    const row = createEntity(kind, projectId, { name, prompt, voice, files: normalized });
 
     let warning: string | undefined;
     if (shouldGenerate) {
@@ -110,9 +113,16 @@ export function itemHandlers(kind: EntityKind) {
     if (!owned(kind, projectId, entityId)) return notFound(`${NOUN[kind]} não encontrado`);
 
     const body = await req.json().catch(() => ({}));
-    const updates: { name?: string; prompt?: string | null } = {};
+    if (typeof body.approved === "boolean") {
+      if (!setEntityApproval(kind, entityId, body.approved)) {
+        return badRequest("Gere a folha antes de aprovar.");
+      }
+      return NextResponse.json({ [kind]: getEntity(kind, entityId) });
+    }
+    const updates: { name?: string; prompt?: string | null; voice?: string | null } = {};
     if (typeof body.name === "string") updates.name = body.name;
     if (typeof body.prompt === "string" || body.prompt === null) updates.prompt = body.prompt;
+    if (typeof body.voice === "string") updates.voice = body.voice.trim() || null;
     if (Object.keys(updates).length === 0) return badRequest("Nada para atualizar");
 
     updateEntity(kind, entityId, updates);
@@ -143,9 +153,11 @@ export function regenerateHandler(kind: EntityKind) {
 
     const body = await req.json().catch(() => ({}));
     try {
-      const { costUsd } = await generateSheet(kind, entityId, {
-        model: typeof body?.model === "string" ? body.model : null,
-      });
+      const model = typeof body?.model === "string" ? body.model : null;
+      const { costUsd } =
+        kind === "character" && body?.angulos === true
+          ? await generateTurnaround(entityId, { model })
+          : await generateSheet(kind, entityId, { model });
       return NextResponse.json({ [kind]: getEntity(kind, entityId), costUsd });
     } catch (e) {
       return serverError(e, "Não consegui gerar a folha");

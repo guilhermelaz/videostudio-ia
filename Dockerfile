@@ -16,7 +16,7 @@ RUN npm run build
 
 # ── runner ──
 FROM node:22-alpine AS runner
-# ffmpeg: capa dos vídeos e "continuar cena"
+# ffmpeg: capa dos vídeos, "continuar cena", revisão e medidas da timeline
 RUN apk add --no-cache ffmpeg ttf-dejavu
 WORKDIR /app
 ENV NODE_ENV=production

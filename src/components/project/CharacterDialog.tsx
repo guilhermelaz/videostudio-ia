@@ -39,6 +39,7 @@ export function CharacterDialog({ projectId, kind, entity, imageModels, defaultM
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(entity?.name ?? "");
   const [prompt, setPrompt] = useState(entity?.prompt ?? "");
+  const [voice, setVoice] = useState(entity?.voice ?? "");
   const [model, setModel] = useState(
     imageModels.some((m) => m.id === defaultModel)
       ? defaultModel
@@ -86,6 +87,7 @@ export function CharacterDialog({ projectId, kind, entity, imageModels, defaultM
     fd.set("name", name.trim());
     fd.set("prompt", prompt.trim());
     fd.set("model", model);
+    if (kind === "character") fd.set("voice", voice.trim());
     const res = await fetch(base, { method: "POST", body: fd });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
@@ -100,7 +102,11 @@ export function CharacterDialog({ projectId, kind, entity, imageModels, defaultM
     const res = await fetch(`${base}/${entity.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), prompt: prompt.trim() }),
+      body: JSON.stringify({
+        name: name.trim(),
+        prompt: prompt.trim(),
+        ...(kind === "character" ? { voice: voice.trim() } : {}),
+      }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
@@ -199,6 +205,29 @@ export function CharacterDialog({ projectId, kind, entity, imageModels, defaultM
             onChange={(e) => setPrompt(e.target.value)}
           />
         </div>
+
+        {kind === "character" && (
+          <div className={styles.field}>
+            <label htmlFor="ent-voz">
+              Voz <span className={styles.optional}>(opcional)</span>
+            </label>
+            <input
+              id="ent-voz"
+              className={styles.input}
+              placeholder="Fala rápido, engole o fim das frases, afina quando mente"
+              value={voice}
+              onChange={(e) => setVoice(e.target.value)}
+            />
+            <span className={styles.hint}>Vai em toda cena de episódio em que o personagem fala.</span>
+          </div>
+        )}
+
+        {entity?.turnaroundPath && (
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>Prancha de ângulos</span>
+            <img className={styles.sheetPreview} src={`/api/files/${entity.turnaroundPath}`} alt={`Ângulos de ${entity.name}`} />
+          </div>
+        )}
 
         <div className={styles.field}>
           <span className={styles.fieldLabel}>Imagens de referência</span>

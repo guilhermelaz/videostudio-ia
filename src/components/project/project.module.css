@@ -44,6 +44,8 @@
 .notice button { margin-left: auto; color: var(--muted); flex: none; }
 .notice button:hover { color: var(--fg); }
 
+.bulk { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+
 /* ── cards ── */
 .card {
   position: relative; display: flex; flex-direction: column;
@@ -78,6 +80,7 @@
 .cardSub { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
 .cardFoot { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 
+.approved { color: var(--ai); }
 .running { color: var(--ai); animation: pulse 1.4s ease-in-out infinite; }
 .failed { color: var(--danger); }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.42; } }

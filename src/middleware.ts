@@ -6,6 +6,8 @@ const PUBLIC_PATHS = ["/login", "/api/auth/login"];
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
+  // agentes não têm cookie: /api/mcp confere o próprio token e /api/mcp/link, a assinatura
+  if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return NextResponse.next();
 
   const ok = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
   if (ok) return NextResponse.next();
