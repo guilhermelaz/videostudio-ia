@@ -19,7 +19,7 @@ O app monta o pedido a partir do roteiro, da descrição do elenco, da voz, do c
 
 É barato e decide o vídeo. Gere, olhe e só depois peça a aprovação.
 
-Confira: número certo de pessoas, uma vez cada; rosto e roupa iguais à folha; mãos; boca fechada; rosto no terço de cima; luz igual à da cena anterior; nada escrito.
+Confira: número certo de pessoas, uma vez cada; rosto e roupa iguais à folha; mãos; corpo encostado em móvel (perna, braço e assento separados, joelho dobrando no lugar certo); boca fechada; rosto no terço de cima; luz igual à da cena anterior; nada escrito.
 
 Para ajustar, use `instrucao` com **uma** mudança. Se a composição está errada, use `doZero`. O primeiro quadro do episódio é a amostra do visual: mostre sozinho e espere o sim antes dos outros.
 
@@ -69,6 +69,7 @@ Night, warm lamp light, quiet room ambience. No music, no subtitles, no text, le
 - Todo plano leva segundos, tamanho do quadro e movimento: dolly-in, push-in, tracking backward, orbit, crane up, pull back, low angle.
 - De 2 a 4 planos em 10 segundos. A fala vai no close de quem fala, com o tipo de voz escrito toda vez.
 - Chame cada um pela aparência (the woman with the turquoise headscarf), não pelo nome.
+- Em cena sem fala, escreva `Nobody speaks, no words, no voices` e boca fechada: ele às vezes inventa uma palavra, até em outro idioma.
 - Diga quem fica calado e termine com um plano sem fala, para sobrar corte.
 - Celular: só a parte de trás aparece, senão ele inventa texto na tela.
 - Objetos na mão somem e voltam. Deixe-os fora dos closes.
@@ -82,6 +83,8 @@ Night, warm lamp light, quiet room ambience. No music, no subtitles, no text, le
 | Rosto ou roupa mudou | `primeiroQuadro`, folha ou prancha. Veja a skill elenco. |
 | Personagem apareceu duas vezes | `continuidade`: diga o lado de cada um. Menos gente no plano. |
 | Fala errada ou cortada | Encurte a fala ou aumente o plano. Troque a palavra difícil. |
+| Alguém falou numa cena muda | Tire a voz na edição e corte o trecho em que a boca mexe. Se não der, refaça com `no words, no voices`. |
+| Corpo fundido com móvel ou objeto | O erro está no quadro: corrija a imagem e só depois refaça o vídeo. |
 | Pessoa errada falou | Uma fala por plano, com o rosto de quem fala visível. |
 | Cena parada | Mais planos ou um gesto em cada um. |
 | Objeto mudou ou sumiu | Escreva quantos e em que mão, em cada plano. |

@@ -46,6 +46,7 @@ Entrega um roteiro que já é cena: o que se vê, quem fala, a fala exata e quan
 - **Mostre, não explique.** Ninguém diz a lição.
 - **Ninguém é mau por ser mau.** Quem atrapalha está com pressa, com medo ou com inveja, e dá para entender.
 - **Emoção inteira.** "Eles brigam" vira a versão mais viva da briga. Duas cenas seguidas nunca no mesmo tom.
+- **O tempo precisa fechar.** Se alguém cresce ou envelhece, o episódio mostra os anos passando: a mesma cena repetida com todo mundo mais velho, e um letreiro curto em `textoDeTela` ("8 anos depois"). Prazo ou promessa dita no começo ("só até o Ano-Novo") tem de continuar valendo depois do salto: alguém adia, renova ou quebra em cena.
 - **O gancho.** O episódio termina no ponto de maior tensão, com uma pergunta aberta. Vai no campo `gancho`.
 
 ## Formatos que funcionam
